@@ -1,0 +1,8 @@
+{
+  "name": "Tiến Lên Quán",
+  "description": "Trò chơi đánh bài Tiến Lên Miền Nam truyền thống với 3 đối thủ AI thông minh, hỗ trợ luật Miền Nam Chuẩn và Đếm Lá.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
