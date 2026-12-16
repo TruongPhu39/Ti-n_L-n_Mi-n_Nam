@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "Multiplayer Tiến Lên room table state and public seat metadata",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["LOBBY", "PLAYING", "ROUND_SUMMARY"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["MIEN_NAM", "DEM_LA"]
+        },
+        "bet": {
+          "type": "number"
+        },
+        "fillWithAI": {
+          "type": "boolean"
+        },
+        "roundNumber": {
+          "type": "number"
+        },
+        "hostSeatIndex": {
+          "type": "number"
+        },
+        "currentTurn": {
+          "type": "number"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of up to 4 human participant UIDs"
+        },
+        "seats": {
+          "type": "array",
+          "description": "Fixed 4-seat table state"
+        },
+        "lastPlay": {
+          "type": "object",
+          "description": "Active combo on table (seatIndex, combo) or null"
+        },
+        "previousPlay": {
+          "type": "object",
+          "description": "Previous combo on table or null"
+        },
+        "finishOrder": {
+          "type": "array",
+          "description": "Seat indices in finish order (max 4)"
+        },
+        "mustInclude3Spade": {
+          "type": "boolean"
+        },
+        "lastWinnerSeat": {
+          "type": "number"
+        },
+        "midRoundChopNet": {
+          "type": "array",
+          "description": "4-element array of mid-round chop xu deltas"
+        },
+        "chopNotes": {
+          "type": "array",
+          "description": "Bounded list of chop event strings (max 16)"
+        },
+        "calloutText": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "instantWinReason": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "roundSummaries": {
+          "type": "array",
+          "description": "Up to 4 round summary records"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "phase",
+        "mode",
+        "bet",
+        "fillWithAI",
+        "roundNumber",
+        "hostSeatIndex",
+        "currentTurn",
+        "memberUids",
+        "seats",
+        "finishOrder",
+        "mustInclude3Spade",
+        "lastWinnerSeat",
+        "midRoundChopNet",
+        "chopNotes",
+        "calloutText",
+        "instantWinReason",
+        "roundSummaries",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SeatHand": {
+      "title": "SeatHand",
+      "description": "Private cards held by a single seat during a round",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "seatIndex": {
+          "type": "number"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cardIds": {
+          "type": "array",
+          "description": "Up to 13 card IDs"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomCode", "seatIndex", "ownerUid", "cardIds", "updatedAt"]
+    },
+    "RoomChatMessage": {
+      "title": "RoomChatMessage",
+      "description": "Short in-room chat message or quick reaction",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seatIndex": {
+          "type": "number"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomCode",
+        "senderUid",
+        "seatIndex",
+        "senderName",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Public table state and bounded seat list for a Tiến Lên room"
+    },
+    "/rooms/{roomCode}/hands/{seatId}": {
+      "schema": { "$ref": "#/entities/SeatHand" },
+      "description": "Private 13-card hand per seat, readable only by that seat owner until round summary"
+    },
+    "/rooms/{roomCode}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomChatMessage" },
+      "description": "In-room chat messages restricted to room members"
+    }
+  }
+}

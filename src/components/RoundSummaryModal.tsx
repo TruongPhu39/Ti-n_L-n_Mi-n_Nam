@@ -87,6 +87,11 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
 
         {/* Rows */}
         <div className="divide-y divide-emerald-900/60 px-6">
+          {summaries.length === 0 ? (
+            <div className="py-8 text-center text-sm text-stone-300">
+              Đang tổng kết điểm ván bài...
+            </div>
+          ) : null}
           {summaries.map((item) => {
             const isFirst = item.rank === 1;
             return (

@@ -1,4 +1,4 @@
-import type { Card, ComboInfo, GameMode } from './tienLenEngine';
+import type { Card, ComboInfo, ComboType, GameMode } from './tienLenEngine';
 
 export type RoomPhase = 'LOBBY' | 'PLAYING' | 'ROUND_SUMMARY';
 
@@ -8,6 +8,7 @@ export interface PublicSeatState {
   isHuman: boolean;
   isHost: boolean;
   isConnected: boolean;
+  uid: string;
   name: string;
   avatarUrl: string;
   initials: string;
@@ -62,80 +63,65 @@ export interface ChatBubbleMessage {
   timestamp: number;
 }
 
-export type ClientToServerMessage =
-  | {
-      type: 'room:create';
-      playerName: string;
-      playerToken: string;
-      mode: GameMode;
-      bet: number;
-      fillWithAI: boolean;
-    }
-  | {
-      type: 'room:join';
-      roomCode: string;
-      playerName: string;
-      playerToken: string;
-    }
-  | {
-      type: 'room:rejoin';
-      roomCode: string;
-      playerToken: string;
-    }
-  | {
-      type: 'room:leave';
-      roomCode: string;
-      playerToken: string;
-    }
-  | {
-      type: 'room:updateSettings';
-      roomCode: string;
-      playerToken: string;
-      mode: GameMode;
-      bet: number;
-      fillWithAI: boolean;
-    }
-  | {
-      type: 'game:start';
-      roomCode: string;
-      playerToken: string;
-    }
-  | {
-      type: 'game:play';
-      roomCode: string;
-      playerToken: string;
-      cardIds: string[];
-    }
-  | {
-      type: 'game:pass';
-      roomCode: string;
-      playerToken: string;
-    }
-  | {
-      type: 'room:chat';
-      roomCode: string;
-      playerToken: string;
-      text: string;
-    };
+export interface FirestorePlayRecord {
+  seatIndex: number;
+  cardIds: string[];
+  type: ComboType;
+  topValue: number;
+  topRank: number;
+  length: number;
+  pairCount: number;
+  label: string;
+}
 
-export type ServerToClientMessage =
-  | {
-      type: 'room:state';
-      state: ClientRoomState;
-    }
-  | {
-      type: 'room:error';
-      message: string;
-    }
-  | {
-      type: 'room:callout';
-      text: string;
-      kind?: 'chop' | 'info' | 'win';
-    }
-  | {
-      type: 'room:chat';
-      message: ChatBubbleMessage;
-    }
-  | {
-      type: 'room:left';
-    };
+export interface FirestoreSeatRecord {
+  seatIndex: number;
+  occupied: boolean;
+  isHuman: boolean;
+  uid: string;
+  name: string;
+  avatarUrl: string;
+  initials: string;
+  xu: number;
+  cardCount: number;
+  hasPassed: boolean;
+  finishRank: number;
+  lastActionText: string;
+}
+
+export interface FirestoreSummaryRecord {
+  seatIndex: number;
+  name: string;
+  isHuman: boolean;
+  rank: number;
+  remainingCardIds: string[];
+  netChange: number;
+  notes: string[];
+  newBalance: number;
+}
+
+export interface FirestoreRoomDoc {
+  roomCode: string;
+  hostUid: string;
+  phase: RoomPhase;
+  mode: GameMode;
+  bet: number;
+  fillWithAI: boolean;
+  roundNumber: number;
+  hostSeatIndex: number;
+  currentTurn: number;
+  memberUids: string[];
+  seats: FirestoreSeatRecord[];
+  lastPlay: FirestorePlayRecord | null;
+  previousPlay: FirestorePlayRecord | null;
+  finishOrder: number[];
+  mustInclude3Spade: boolean;
+  lastWinnerSeat: number;
+  midRoundChopNet: number[];
+  chopNotes: string[];
+  calloutText: string;
+  instantWinReason: string;
+  roundSummaries: FirestoreSummaryRecord[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}

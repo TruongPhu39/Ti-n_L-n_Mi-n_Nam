@@ -1224,9 +1224,17 @@ export default function App() {
                     </div>
                   </div>
                 )}
+
+                {menuTab !== 'SOLO' && (
+                  <p className="text-xs text-stone-400">
+                    {mp.user
+                      ? `Tài khoản phòng: ${mp.user.displayName || mp.user.email}`
+                      : 'Khi bấm sẽ mở cửa sổ đăng nhập Google để đồng bộ phòng trực tuyến.'}
+                  </p>
+                )}
               </div>
 
-              <div className="mt-8 pt-6 border-t border-emerald-900/60 flex flex-wrap items-center gap-3">
+              <div className="mt-6 pt-5 border-t border-emerald-900/60 flex flex-wrap items-center gap-3">
                 {menuTab === 'SOLO' && (
                   <button
                     type="button"
@@ -1241,6 +1249,7 @@ export default function App() {
                 {menuTab === 'CREATE_ROOM' && (
                   <button
                     type="button"
+                    disabled={mp.authBusy || mp.actionBusy}
                     onClick={() =>
                       mp.createRoom({
                         playerName,
@@ -1249,17 +1258,25 @@ export default function App() {
                         fillWithAI,
                       })
                     }
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-stone-950 font-semibold text-base hover:bg-amber-300 transition-colors whitespace-nowrap min-h-[48px]"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-stone-950 font-semibold text-base hover:bg-amber-300 disabled:bg-stone-700 disabled:text-stone-300 disabled:cursor-wait transition-colors whitespace-nowrap min-h-[48px]"
                   >
                     <Users className="w-4 h-4" />
-                    Tạo phòng ngay
+                    {mp.authBusy
+                      ? 'Đang đăng nhập...'
+                      : mp.actionBusy
+                        ? 'Đang tạo phòng...'
+                        : 'Tạo phòng ngay'}
                   </button>
                 )}
 
                 {menuTab === 'JOIN_ROOM' && (
                   <button
                     type="button"
-                    disabled={joinCodeInput.trim().length < 4}
+                    disabled={
+                      joinCodeInput.trim().length < 6 ||
+                      mp.authBusy ||
+                      mp.actionBusy
+                    }
                     onClick={() =>
                       mp.joinRoom({
                         roomCode: joinCodeInput,
@@ -1269,7 +1286,11 @@ export default function App() {
                     className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-stone-950 font-semibold text-base hover:bg-amber-300 disabled:bg-stone-700 disabled:text-stone-400 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[48px]"
                   >
                     <LogIn className="w-4 h-4" />
-                    Vào phòng
+                    {mp.authBusy
+                      ? 'Đang đăng nhập...'
+                      : mp.actionBusy
+                        ? 'Đang vào phòng...'
+                        : 'Vào phòng'}
                   </button>
                 )}
 

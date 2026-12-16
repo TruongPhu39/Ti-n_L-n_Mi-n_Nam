@@ -1,0 +1,306 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string &&
+        code.size() == 6 &&
+        code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidSeatIndexId(seatId) {
+      return seatId in ['0', '1', '2', '3'];
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+          'roomCode',
+          'hostUid',
+          'phase',
+          'mode',
+          'bet',
+          'fillWithAI',
+          'roundNumber',
+          'hostSeatIndex',
+          'currentTurn',
+          'memberUids',
+          'seats',
+          'lastPlay',
+          'previousPlay',
+          'finishOrder',
+          'mustInclude3Spade',
+          'lastWinnerSeat',
+          'midRoundChopNet',
+          'chopNotes',
+          'calloutText',
+          'instantWinReason',
+          'roundSummaries',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roomCode',
+          'hostUid',
+          'phase',
+          'mode',
+          'bet',
+          'fillWithAI',
+          'roundNumber',
+          'hostSeatIndex',
+          'currentTurn',
+          'memberUids',
+          'seats',
+          'lastPlay',
+          'previousPlay',
+          'finishOrder',
+          'mustInclude3Spade',
+          'lastWinnerSeat',
+          'midRoundChopNet',
+          'chopNotes',
+          'calloutText',
+          'instantWinReason',
+          'roundSummaries',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidRoomCode(data.roomCode) &&
+        isValidId(data.hostUid) &&
+        data.phase in ['LOBBY', 'PLAYING', 'ROUND_SUMMARY'] &&
+        data.mode in ['MIEN_NAM', 'DEM_LA'] &&
+        data.bet in [100, 500, 1000] &&
+        data.fillWithAI is bool &&
+        data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 10000 &&
+        data.hostSeatIndex is int && data.hostSeatIndex >= 0 && data.hostSeatIndex <= 3 &&
+        data.currentTurn is int && data.currentTurn >= 0 && data.currentTurn <= 3 &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+        data.memberUids[0] is string && isValidId(data.memberUids[0]) &&
+        data.seats is list && data.seats.size() == 4 &&
+        data.seats[0] is map &&
+        (data.lastPlay == null || data.lastPlay is map) &&
+        (data.previousPlay == null || data.previousPlay is map) &&
+        data.finishOrder is list && data.finishOrder.size() <= 4 &&
+        data.mustInclude3Spade is bool &&
+        data.lastWinnerSeat is int && data.lastWinnerSeat >= -1 && data.lastWinnerSeat <= 3 &&
+        data.midRoundChopNet is list && data.midRoundChopNet.size() == 4 &&
+        data.chopNotes is list && data.chopNotes.size() <= 24 &&
+        data.calloutText is string && data.calloutText.size() <= 120 &&
+        data.instantWinReason is string && data.instantWinReason.size() <= 120 &&
+        data.roundSummaries is list && data.roundSummaries.size() <= 4 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSeatHand(data, roomCode) {
+      return data.keys().hasAll(['roomCode', 'seatIndex', 'ownerUid', 'cardIds', 'updatedAt']) &&
+        data.keys().hasOnly(['roomCode', 'seatIndex', 'ownerUid', 'cardIds', 'updatedAt']) &&
+        data.roomCode == roomCode &&
+        data.seatIndex is int && data.seatIndex >= 0 && data.seatIndex <= 3 &&
+        isValidId(data.ownerUid) &&
+        data.cardIds is list && data.cardIds.size() <= 13 &&
+        (data.cardIds.size() == 0 || data.cardIds[0] is string) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, roomCode) {
+      return data.keys().hasAll(['roomCode', 'senderUid', 'seatIndex', 'senderName', 'text', 'createdAt']) &&
+        data.keys().hasOnly(['roomCode', 'senderUid', 'seatIndex', 'senderName', 'text', 'createdAt']) &&
+        data.roomCode == roomCode &&
+        data.senderUid == request.auth.uid &&
+        data.seatIndex is int && data.seatIndex >= 0 && data.seatIndex <= 3 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 24 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 100 &&
+        data.createdAt is timestamp;
+    }
+
+    function getRoom(roomCode) {
+      return get(/databases/$(database)/documents/rooms/$(roomCode)).data;
+    }
+
+    function isRoomMember(roomCode) {
+      return request.auth.uid in getRoom(roomCode).memberUids;
+    }
+
+    match /rooms/{roomCode} {
+      // Single-document get requires knowing exact 6-char roomCode (no PII stored)
+      allow get: if isVerifiedUser() && isValidRoomCode(roomCode);
+
+      // List queries strictly restricted to rooms where user is a member
+      allow list: if isVerifiedUser() && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isVerifiedUser() &&
+        isValidRoomCode(roomCode) &&
+        isValidRoom(incoming()) &&
+        incoming().roomCode == roomCode &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().memberUids == [request.auth.uid] &&
+        incoming().phase == 'LOBBY' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidRoomCode(roomCode) &&
+        isValidRoom(incoming()) &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Friend joins a waiting LOBBY room
+          (
+            !(request.auth.uid in existing().memberUids) &&
+            existing().phase == 'LOBBY' &&
+            incoming().hostUid == existing().hostUid &&
+            incoming().hostSeatIndex == existing().hostSeatIndex &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            (request.auth.uid in incoming().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'seats', 'calloutText', 'updatedAt'])
+          ) ||
+          // Action 2: Host updates lobby settings, starts round, or finalizes summary
+          (
+            existing().hostUid == request.auth.uid &&
+            incoming().hostUid == existing().hostUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'phase',
+              'mode',
+              'bet',
+              'fillWithAI',
+              'roundNumber',
+              'seats',
+              'currentTurn',
+              'lastPlay',
+              'previousPlay',
+              'finishOrder',
+              'mustInclude3Spade',
+              'lastWinnerSeat',
+              'midRoundChopNet',
+              'chopNotes',
+              'calloutText',
+              'instantWinReason',
+              'roundSummaries',
+              'updatedAt'
+            ])
+          ) ||
+          // Action 3: Seated member plays a move or passes
+          (
+            (request.auth.uid in existing().memberUids) &&
+            existing().phase == 'PLAYING' &&
+            incoming().hostUid == existing().hostUid &&
+            incoming().memberUids == existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'phase',
+              'seats',
+              'currentTurn',
+              'lastPlay',
+              'previousPlay',
+              'finishOrder',
+              'mustInclude3Spade',
+              'lastWinnerSeat',
+              'midRoundChopNet',
+              'chopNotes',
+              'calloutText',
+              'instantWinReason',
+              'roundSummaries',
+              'updatedAt'
+            ])
+          ) ||
+          // Action 4: Member leaves room (and transfers host if needed)
+          (
+            (request.auth.uid in existing().memberUids) &&
+            !(request.auth.uid in incoming().memberUids) &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids',
+              'seats',
+              'hostUid',
+              'hostSeatIndex',
+              'calloutText',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidRoomCode(roomCode) &&
+        existing().hostUid == request.auth.uid;
+
+      match /hands/{seatId} {
+        allow get: if isVerifiedUser() &&
+          isValidRoomCode(roomCode) &&
+          isValidSeatIndexId(seatId) &&
+          isRoomMember(roomCode) &&
+          (
+            existing().ownerUid == request.auth.uid ||
+            getRoom(roomCode).phase == 'ROUND_SUMMARY'
+          );
+
+        allow list: if isVerifiedUser() &&
+          isValidRoomCode(roomCode) &&
+          isRoomMember(roomCode) &&
+          (
+            resource.data.ownerUid == request.auth.uid ||
+            getRoom(roomCode).phase == 'ROUND_SUMMARY'
+          );
+
+        allow create, update: if isVerifiedUser() &&
+          isValidRoomCode(roomCode) &&
+          isValidSeatIndexId(seatId) &&
+          isValidSeatHand(incoming(), roomCode) &&
+          incoming().updatedAt == request.time &&
+          isRoomMember(roomCode) &&
+          (
+            incoming().ownerUid == request.auth.uid ||
+            getRoom(roomCode).hostUid == request.auth.uid
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidRoomCode(roomCode) &&
+          isValidSeatIndexId(seatId) &&
+          getRoom(roomCode).hostUid == request.auth.uid;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(messageId) &&
+          isRoomMember(roomCode);
+
+        allow list: if isVerifiedUser() &&
+          isValidRoomCode(roomCode) &&
+          isRoomMember(roomCode);
+
+        allow create: if isVerifiedUser() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), roomCode) &&
+          incoming().createdAt == request.time &&
+          isRoomMember(roomCode);
+      }
+    }
+  }
+}
