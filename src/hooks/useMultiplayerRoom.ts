@@ -392,7 +392,7 @@ export function useMultiplayerRoom() {
         setError('Bạn đã đóng cửa sổ đăng nhập Google.');
       } else if (msg.includes('unauthorized-domain')) {
         setError(
-          'Tên miền này chưa được thêm vào Authorized Domains trong Firebase Console.'
+          `Tên miền "${window.location.hostname}" chưa được thêm vào Authorized domains trong Firebase Console (project: psyched-branch-sg33w).`
         );
       } else {
         setError('Không thể đăng nhập Google. Vui lòng thử lại.');
