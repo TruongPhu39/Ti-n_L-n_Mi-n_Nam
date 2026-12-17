@@ -49,6 +49,7 @@ import { chooseBestPlay } from '../game/tienLenAI';
 import { soundFX } from '../game/soundEffects';
 
 const ACTIVE_ROOM_KEY = 'tien_len_active_room_v2';
+const DEFAULT_BALANCE = 100_000_000;
 
 const AI_PRESETS = [
   {
@@ -156,7 +157,7 @@ function applyAIFillToSeats(
         name: preset.name,
         avatarUrl: preset.avatarUrl,
         initials: preset.initials,
-        xu: s.xu >= bet ? s.xu : 20000,
+        xu: s.xu >= bet ? s.xu : DEFAULT_BALANCE,
         cardCount: 0,
         hasPassed: false,
         finishRank: 0,
@@ -171,7 +172,7 @@ function applyAIFillToSeats(
       name: `Ghế ${s.seatIndex + 1}`,
       avatarUrl: '',
       initials: `G${s.seatIndex + 1}`,
-      xu: 20000,
+      xu: DEFAULT_BALANCE,
       cardCount: 0,
       hasPassed: false,
       finishRank: 0,
@@ -205,18 +206,6 @@ function computeSummariesFromHands(
   const winnerSeat = fullRanking[0] ?? 0;
   const netChanges = [0, 0, 0, 0];
   const notesBySeat: string[][] = [[], [], [], []];
-
-  for (let i = 0; i < 4; i++) {
-    netChanges[i] += room.midRoundChopNet[i] || 0;
-  }
-  for (const entry of room.chopNotes || []) {
-    const sep = entry.indexOf('|');
-    if (sep > 0) {
-      const idx = Number(entry.slice(0, sep));
-      const note = entry.slice(sep + 1);
-      if (idx >= 0 && idx <= 3) notesBySeat[idx].push(note);
-    }
-  }
 
   if (instantReason) {
     const mult = 4;
@@ -313,7 +302,7 @@ function computeSummariesFromHands(
     const rankIdx = fullRanking.indexOf(s.seatIndex);
     let nextXu = Math.max(0, s.xu + netChanges[s.seatIndex]);
     if (nextXu < room.bet) {
-      nextXu = s.isHuman ? Math.max(nextXu, 5000) : 10000;
+      nextXu = s.isHuman ? Math.max(nextXu, 50_000_000) : DEFAULT_BALANCE;
     }
     return {
       ...s,
@@ -605,8 +594,6 @@ export function useMultiplayerRoom() {
       let nextPrevPlay = room.previousPlay;
       let nextFinishOrder = [...room.finishOrder];
       let nextMust3 = room.mustInclude3Spade;
-      let nextChopNet = [...room.midRoundChopNet];
-      let nextChopNotes = [...room.chopNotes];
       let nextCallout = room.calloutText;
 
       if (combo) {
@@ -619,18 +606,14 @@ export function useMultiplayerRoom() {
           if (mult > 0) {
             const amount = mult * room.bet;
             const victimIdx = prevCombo.seatIndex;
-            nextChopNet[victimIdx] -= amount;
-            nextChopNet[actorSeatIdx] += amount;
-            nextChopNotes.push(
-              `${actorSeatIdx}|Chặt ${prevCombo.combo.label} (+${amount.toLocaleString('vi-VN')})`
+            nextSeats[victimIdx].xu = Math.max(
+              0,
+              nextSeats[victimIdx].xu - amount
             );
-            nextChopNotes.push(
-              `${victimIdx}|Bị chặt ${prevCombo.combo.label} (-${amount.toLocaleString('vi-VN')})`
-            );
-            if (nextChopNotes.length > 24) {
-              nextChopNotes = nextChopNotes.slice(-24);
-            }
-            nextCallout = `CHẶT! ${nextSeats[actorSeatIdx].name} chặt ${prevCombo.combo.label} (+${amount.toLocaleString('vi-VN')} xu)`;
+            nextSeats[actorSeatIdx].xu += amount;
+            nextSeats[victimIdx].lastActionText =
+              `Bị chặt (-${amount.toLocaleString('vi-VN')}₫)`;
+            nextCallout = `CHẶT! ${nextSeats[actorSeatIdx].name} chặt ${prevCombo.combo.label} (+${amount.toLocaleString('vi-VN')} VNĐ)`;
           }
         }
 
@@ -678,8 +661,8 @@ export function useMultiplayerRoom() {
           finishOrder: nextFinishOrder,
           mustInclude3Spade: nextMust3,
           lastWinnerSeat: nextFinishOrder[0] ?? room.lastWinnerSeat,
-          midRoundChopNet: nextChopNet,
-          chopNotes: nextChopNotes,
+          midRoundChopNet: [0, 0, 0, 0],
+          chopNotes: [],
           calloutText: nextCallout.slice(0, 120),
           roundSummaries: [],
           updatedAt: serverTimestamp(),
@@ -730,8 +713,8 @@ export function useMultiplayerRoom() {
           previousPlay: nextPrevPlay,
           finishOrder: nextFinishOrder,
           mustInclude3Spade: nextMust3,
-          midRoundChopNet: nextChopNet,
-          chopNotes: nextChopNotes,
+          midRoundChopNet: [0, 0, 0, 0],
+          chopNotes: [],
           calloutText: nextCallout.slice(0, 120),
           updatedAt: serverTimestamp(),
         });
@@ -913,7 +896,7 @@ export function useMultiplayerRoom() {
                 name: cleanName,
                 avatarUrl: '',
                 initials: makeInitials(cleanName),
-                xu: 20000,
+                xu: DEFAULT_BALANCE,
                 cardCount: 0,
                 hasPassed: false,
                 finishRank: 0,
@@ -927,7 +910,7 @@ export function useMultiplayerRoom() {
                 name: `Ghế ${idx + 1}`,
                 avatarUrl: '',
                 initials: `G${idx + 1}`,
-                xu: 20000,
+                xu: DEFAULT_BALANCE,
                 cardCount: 0,
                 hasPassed: false,
                 finishRank: 0,
@@ -1032,7 +1015,7 @@ export function useMultiplayerRoom() {
                 name: cleanName,
                 avatarUrl: '',
                 initials: makeInitials(cleanName),
-                xu: 20000,
+                xu: DEFAULT_BALANCE,
                 cardCount: 0,
                 hasPassed: false,
                 finishRank: 0,
@@ -1094,7 +1077,7 @@ export function useMultiplayerRoom() {
               name: `Ghế ${idx + 1}`,
               avatarUrl: '',
               initials: `G${idx + 1}`,
-              xu: 20000,
+              xu: DEFAULT_BALANCE,
               cardCount: 0,
               hasPassed: false,
               finishRank: 0,

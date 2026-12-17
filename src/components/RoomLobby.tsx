@@ -11,7 +11,7 @@ import type {
   ChatBubbleMessage,
   ClientRoomState,
 } from '../game/multiplayerTypes';
-import type { GameMode } from '../game/tienLenEngine';
+import { formatVND, GameMode } from '../game/tienLenEngine';
 
 interface RoomLobbyProps {
   roomState: ClientRoomState;
@@ -79,33 +79,22 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#071811] text-stone-100 flex flex-col">
-      {/* Felt backdrop */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <img
-          src="/src/assets/images/tien_len_felt_table_1797393936647.jpg"
-          alt=""
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover opacity-50"
-        />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(16,68,45,0.4)_0%,_rgba(5,17,12,0.92)_100%)]" />
-      </div>
-
-      {/* Top Bar */}
-      <header className="relative z-10 flex items-center justify-between gap-8 px-6 sm:px-10 py-4 border-b border-emerald-900/60 bg-[#071912]/85 backdrop-blur-sm">
-        <span className="font-display text-xl font-bold tracking-tight text-amber-200 whitespace-nowrap shrink-0">
-          Tiến Lên Quán
+    <div className="relative min-h-screen w-full overflow-x-hidden velvet-pink-table text-pink-50 flex flex-col">
+      {/* Compact Mobile-First Top Bar */}
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-4 px-4 sm:px-8 py-3 border-b border-pink-400/20 bg-[#220817]/90 backdrop-blur-md">
+        <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-pink-200 whitespace-nowrap shrink-0">
+          Kim Chi Tiến Lên
         </span>
 
-        <nav className="flex items-center gap-6 text-sm text-stone-300">
+        <nav className="flex items-center gap-4 text-xs sm:text-sm text-pink-100/80">
           <button
             type="button"
             onClick={onOpenRules}
-            className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0"
+            className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 min-h-[40px] px-1"
           >
             Luật chơi
           </button>
-          <span className="hidden sm:inline text-stone-400 whitespace-nowrap shrink-0">
+          <span className="hidden sm:inline text-pink-200/60 whitespace-nowrap shrink-0">
             Phòng {roomState.roomCode}
           </span>
         </nav>
@@ -113,47 +102,45 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
         <button
           type="button"
           onClick={onLeaveRoom}
-          className="px-4 py-2 text-sm font-medium rounded-lg border border-emerald-700/80 text-stone-200 hover:bg-emerald-900/60 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+          className="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-pink-400/35 text-pink-100 hover:bg-pink-900/50 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
         >
           Rời phòng
         </button>
       </header>
 
-      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-8 py-8">
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-8 py-6 sm:py-8 pb-safe">
+        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
           {/* Left: Room Code & 4 Seats */}
-          <div className="lg:col-span-7 rounded-2xl bg-[#0b2319]/92 border border-emerald-800/70 p-6 sm:p-7 flex flex-col justify-between shadow-2xl space-y-6">
+          <div className="lg:col-span-7 rounded-3xl bg-[#2d0c20]/90 border border-pink-400/25 p-5 sm:p-7 flex flex-col justify-between shadow-2xl space-y-5">
             <div>
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs text-stone-400">
+                  <p className="text-xs text-pink-200/70">
                     Phòng chờ trực tuyến · {humanCount} người thật
                     {!connected ? ' · Đang kết nối lại...' : ''}
                   </p>
-                  <div className="flex items-center gap-3 mt-1">
-                    <h1 className="font-mono tabular-nums text-3xl sm:text-4xl font-bold tracking-widest text-amber-300">
-                      {roomState.roomCode}
-                    </h1>
-                  </div>
+                  <h1 className="font-mono tabular-nums text-3xl sm:text-4xl font-bold tracking-widest text-pink-300 mt-1">
+                    {roomState.roomCode}
+                  </h1>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={copyCode}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#071811] border border-emerald-800/80 text-stone-200 hover:border-amber-400/70 transition-colors min-h-[40px]"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#1d0714] border border-pink-400/30 text-pink-100 hover:border-pink-300 transition-colors min-h-[44px]"
                   >
                     {copiedCode ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <Check className="w-3.5 h-3.5 text-emerald-300" />
                     ) : (
                       <Copy className="w-3.5 h-3.5" />
                     )}
-                    <span>{copiedCode ? 'Đã chép mã' : 'Chép mã'}</span>
+                    <span>{copiedCode ? 'Đã chép' : 'Chép mã'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={copyLink}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-400 text-stone-950 hover:bg-amber-300 transition-colors min-h-[40px]"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-pink-500 text-white hover:bg-pink-400 transition-colors min-h-[44px]"
                   >
                     {copiedLink ? (
                       <Check className="w-3.5 h-3.5" />
@@ -165,34 +152,34 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                 </div>
               </div>
 
-              <p className="text-xs sm:text-sm text-stone-300 mt-2">
+              <p className="text-xs sm:text-sm text-pink-100/80 mt-2">
                 Gửi mã phòng hoặc link mời cho bạn bè để cùng vào bàn. Nếu chưa đủ 4
-                người, bạn có thể bật chế độ bù AI vào ghế trống.
+                người, bạn có thể bật bù AI vào ghế trống.
               </p>
 
               {error && (
-                <div className="mt-3 px-3.5 py-2.5 rounded-lg bg-rose-950/70 border border-rose-700/70 text-xs sm:text-sm text-rose-200">
+                <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-rose-950/80 border border-rose-500/50 text-xs sm:text-sm text-rose-200">
                   {error}
                 </div>
               )}
 
               {/* 4 Seats Grid */}
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 {roomState.seats.map((seat) => {
                   const isMe = seat.seatIndex === roomState.mySeatIndex;
                   return (
                     <div
                       key={seat.seatIndex}
-                      className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border ${
+                      className={`flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl border ${
                         seat.occupied
                           ? isMe
-                            ? 'bg-emerald-950/80 border-amber-400/70'
-                            : 'bg-[#081a13] border-emerald-800/70'
-                          : 'bg-[#071610]/60 border-dashed border-emerald-900/80'
+                            ? 'bg-[#461230]/85 border-pink-400/70'
+                            : 'bg-[#210817] border-pink-400/20'
+                          : 'bg-[#1a0612]/60 border-dashed border-pink-400/25'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-full overflow-hidden border border-amber-200/25 bg-emerald-900/70 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-full overflow-hidden border border-pink-300/35 bg-[#3d102a] flex items-center justify-center shrink-0">
                           {seat.occupied && seat.avatarUrl ? (
                             <img
                               src={seat.avatarUrl}
@@ -201,33 +188,31 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <span className="text-xs font-bold text-amber-200">
+                            <span className="text-xs font-bold text-pink-200">
                               {seat.occupied ? seat.initials : seat.seatIndex + 1}
                             </span>
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-semibold text-stone-100 truncate">
+                          <div className="text-sm font-semibold text-pink-50 truncate">
                             {seat.occupied ? seat.name : 'Ghế trống'}
                             {isMe ? ' (Bạn)' : ''}
                           </div>
-                          <div className="text-xs text-stone-400">
+                          <div className="text-xs text-pink-200/65">
                             {!seat.occupied
                               ? 'Đang chờ bạn bè vào...'
                               : seat.isHuman
                                 ? seat.isHost
                                   ? 'Chủ phòng'
-                                  : seat.isConnected
-                                    ? 'Người chơi'
-                                    : 'Mất kết nối tạm thời'
+                                  : 'Người chơi'
                                 : 'Máy tự động (AI)'}
                           </div>
                         </div>
                       </div>
 
                       {seat.occupied && (
-                        <span className="font-mono tabular-nums text-xs text-amber-300 shrink-0">
-                          {seat.xu.toLocaleString('vi-VN')} xu
+                        <span className="font-mono tabular-nums text-xs text-pink-300 shrink-0">
+                          {formatVND(seat.xu)}
                         </span>
                       )}
                     </div>
@@ -237,11 +222,11 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
             </div>
 
             {/* Host Controls */}
-            <div className="pt-5 border-t border-emerald-900/60 space-y-4">
+            <div className="pt-4 border-t border-pink-400/15 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <span className="block text-xs text-stone-400">Thể thức</span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#071811] border border-emerald-900/70">
+                  <span className="block text-xs text-pink-200/70">Thể thức</span>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#1d0714] border border-pink-400/20">
                     {(
                       [
                         ['MIEN_NAM', 'Chuẩn'],
@@ -259,10 +244,10 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                             fillWithAI: roomState.fillWithAI,
                           })
                         }
-                        className={`py-1.5 px-2 rounded text-xs font-medium transition-colors disabled:cursor-default ${
+                        className={`py-2 px-2 rounded-lg text-xs font-medium transition-colors min-h-[38px] ${
                           roomState.mode === val
-                            ? 'bg-emerald-800 text-amber-100'
-                            : 'text-stone-400 hover:text-stone-200'
+                            ? 'bg-pink-500 text-white'
+                            : 'text-pink-200/70 hover:text-white'
                         }`}
                       >
                         {label}
@@ -272,9 +257,9 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="block text-xs text-stone-400">Mức cược</span>
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#071811] border border-emerald-900/70">
-                    {[100, 500, 1000].map((val) => (
+                  <span className="block text-xs text-pink-200/70">Mức cược / lá</span>
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#1d0714] border border-pink-400/20">
+                    {[1000, 5000, 10000].map((val) => (
                       <button
                         key={val}
                         type="button"
@@ -286,22 +271,20 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                             fillWithAI: roomState.fillWithAI,
                           })
                         }
-                        className={`py-1.5 px-1.5 rounded text-xs font-mono tabular-nums font-medium transition-colors disabled:cursor-default ${
+                        className={`py-2 px-1 rounded-lg text-[11px] font-mono tabular-nums font-medium transition-colors min-h-[38px] ${
                           roomState.bet === val
-                            ? 'bg-emerald-800 text-amber-100'
-                            : 'text-stone-400 hover:text-stone-200'
+                            ? 'bg-pink-500 text-white'
+                            : 'text-pink-200/70 hover:text-white'
                         }`}
                       >
-                        {val}
+                        {val / 1000}K
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="block text-xs text-stone-400">
-                    Ghế trống
-                  </span>
+                  <span className="block text-xs text-pink-200/70">Ghế trống</span>
                   <button
                     type="button"
                     disabled={!isHost}
@@ -312,10 +295,10 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                         fillWithAI: !roomState.fillWithAI,
                       })
                     }
-                    className={`w-full py-2 px-3 rounded-lg text-xs font-medium border transition-colors disabled:cursor-default ${
+                    className={`w-full py-2 px-3 rounded-xl text-xs font-medium border transition-colors min-h-[46px] ${
                       roomState.fillWithAI
-                        ? 'bg-emerald-900/70 border-emerald-600/70 text-emerald-100'
-                        : 'bg-[#071811] border-emerald-900/70 text-stone-400'
+                        ? 'bg-pink-500/20 border-pink-400/60 text-pink-100'
+                        : 'bg-[#1d0714] border-pink-400/20 text-pink-200/60'
                     }`}
                   >
                     {roomState.fillWithAI ? 'Bù AI đủ 4 tay' : 'Chỉ người thật'}
@@ -323,12 +306,10 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-stone-400">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-pink-200/75">
                   <Users className="w-4 h-4" />
-                  <span>
-                    {occupiedCount}/4 ghế sẵn sàng
-                  </span>
+                  <span>{occupiedCount}/4 ghế sẵn sàng</span>
                 </div>
 
                 {isHost ? (
@@ -336,13 +317,13 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                     type="button"
                     disabled={!canStart}
                     onClick={onStartGame}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-stone-950 font-semibold text-sm sm:text-base hover:bg-amber-300 disabled:bg-stone-700 disabled:text-stone-400 disabled:cursor-not-allowed transition-colors min-h-[46px]"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-pink-500 text-white font-semibold text-sm sm:text-base hover:bg-pink-400 disabled:bg-stone-700 disabled:text-stone-400 disabled:cursor-not-allowed transition-colors min-h-[48px]"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Bắt đầu ván bài</span>
                   </button>
                 ) : (
-                  <span className="text-sm text-amber-200/90 font-medium">
+                  <span className="text-sm text-pink-200 font-medium text-center">
                     Đang chờ chủ phòng chia bài...
                   </span>
                 )}
@@ -351,31 +332,31 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
           </div>
 
           {/* Right: Room Chat */}
-          <div className="lg:col-span-5 rounded-2xl bg-[#0b2319]/92 border border-emerald-800/70 p-6 flex flex-col justify-between shadow-2xl min-h-[340px]">
+          <div className="lg:col-span-5 rounded-3xl bg-[#2d0c20]/90 border border-pink-400/25 p-5 sm:p-6 flex flex-col justify-between shadow-2xl min-h-[280px]">
             <div>
-              <h2 className="font-display text-lg font-bold text-amber-200">
+              <h2 className="font-display text-lg font-bold text-pink-200">
                 Trò chuyện trong phòng
               </h2>
-              <p className="text-xs text-stone-400 mt-0.5">
+              <p className="text-xs text-pink-200/65 mt-0.5">
                 Nhắn tin rủ bạn bè sẵn sàng trước khi chia bài
               </p>
             </div>
 
-            <div className="flex-1 my-4 overflow-y-auto max-h-[260px] space-y-2 pr-1">
+            <div className="flex-1 my-4 overflow-y-auto max-h-[220px] space-y-2 pr-1">
               {chatHistory.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-xs text-stone-500 py-10">
+                <div className="h-full flex items-center justify-center text-xs text-pink-200/45 py-8">
                   Chưa có tin nhắn nào.
                 </div>
               ) : (
                 chatHistory.map((m) => (
                   <div
                     key={m.id}
-                    className="text-xs sm:text-sm bg-[#071811]/80 border border-emerald-900/60 rounded-lg px-3 py-2"
+                    className="text-xs sm:text-sm bg-[#1d0714]/85 border border-pink-400/20 rounded-xl px-3 py-2"
                   >
-                    <span className="font-semibold text-amber-200">
+                    <span className="font-semibold text-pink-300">
                       {m.senderName}:{' '}
                     </span>
-                    <span className="text-stone-200">{m.text}</span>
+                    <span className="text-pink-50">{m.text}</span>
                   </div>
                 ))
               )}
@@ -388,12 +369,12 @@ export const RoomLobby: React.FC<RoomLobbyProps> = ({
                 onChange={(e) => setChatInput(e.target.value)}
                 maxLength={100}
                 placeholder="Nhắn tin cho cả bàn..."
-                className="flex-1 px-3.5 py-2.5 rounded-lg bg-[#071811] border border-emerald-800/80 text-sm text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400"
+                className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#1d0714] border border-pink-400/30 text-sm text-pink-50 placeholder:text-pink-200/40 focus:outline-none focus:border-pink-400 min-h-[44px]"
               />
               <button
                 type="submit"
                 aria-label="Gửi tin nhắn"
-                className="p-2.5 rounded-lg bg-amber-400 text-stone-950 hover:bg-amber-300 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                className="p-2.5 rounded-xl bg-pink-500 text-white hover:bg-pink-400 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
               >
                 <Send className="w-4 h-4" />
               </button>

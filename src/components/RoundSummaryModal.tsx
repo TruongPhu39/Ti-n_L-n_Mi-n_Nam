@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, GameMode } from '../game/tienLenEngine';
+import { Card, formatVND, GameMode } from '../game/tienLenEngine';
 import { PlayingCard } from './PlayingCard';
 import { PlayerProfile } from './OpponentSeat';
 
@@ -49,22 +49,22 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="round-summary-title"
     >
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#0c2219] border border-emerald-800/75 shadow-2xl text-stone-100">
+      <div className="w-full sm:max-w-3xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-[#2a0a1d] border-t sm:border border-pink-400/30 shadow-2xl text-pink-50">
         {/* Header */}
-        <div className="px-6 py-5 border-b border-emerald-800/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-pink-400/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <p className="text-xs text-stone-400">
+            <p className="text-xs text-pink-200/70">
               Ván {roundNumber} ·{' '}
               {mode === 'MIEN_NAM' ? 'Miền Nam Chuẩn' : 'Đếm Lá'}
             </p>
             <h2
               id="round-summary-title"
-              className="font-display text-2xl font-bold text-amber-200 mt-0.5"
+              className="font-display text-xl sm:text-2xl font-bold text-pink-200 mt-0.5"
             >
               {instantWinReason
                 ? `Tới Trắng — ${instantWinReason}`
@@ -76,20 +76,20 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
           {humanSummary && (
             <div
               className={`text-lg font-mono tabular-nums font-bold ${
-                humanSummary.netChange >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                humanSummary.netChange >= 0 ? 'text-emerald-300' : 'text-rose-300'
               }`}
             >
               {humanSummary.netChange >= 0 ? '+' : ''}
-              {humanSummary.netChange.toLocaleString('vi-VN')} xu
+              {formatVND(humanSummary.netChange)}
             </div>
           )}
         </div>
 
         {/* Rows */}
-        <div className="divide-y divide-emerald-900/60 px-6">
+        <div className="divide-y divide-pink-400/15 px-5 sm:px-6">
           {summaries.length === 0 ? (
-            <div className="py-8 text-center text-sm text-stone-300">
-              Đang tổng kết điểm ván bài...
+            <div className="py-8 text-center text-sm text-pink-200/80">
+              Đang tổng kết tiền ván bài...
             </div>
           ) : null}
           {summaries.map((item) => {
@@ -97,39 +97,38 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             return (
               <div
                 key={item.player.id}
-                className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                className="py-3.5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-2.5"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold shrink-0 ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 ${
                       isFirst
-                        ? 'bg-amber-400 text-stone-950'
-                        : 'bg-emerald-950 text-stone-300 border border-emerald-800/70'
+                        ? 'bg-pink-500 text-white'
+                        : 'bg-[#1d0714] text-pink-100/80 border border-pink-400/25'
                     }`}
                   >
                     {RANK_TEXT[item.rank]}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-stone-100">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-pink-50">
                         {item.player.name}
                       </span>
-                      <span className="text-xs font-mono tabular-nums text-stone-400">
-                        ({item.newBalance.toLocaleString('vi-VN')} xu)
+                      <span className="text-xs font-mono tabular-nums text-pink-200/70">
+                        ({formatVND(item.newBalance)})
                       </span>
                     </div>
                     {item.notes.length > 0 && (
-                      <p className="text-xs text-stone-400 mt-0.5">
+                      <p className="text-xs text-pink-200/70 mt-0.5">
                         {item.notes.join(' · ')}
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between md:justify-end gap-4">
-                  {/* Remaining cards revealed */}
+                <div className="flex items-center justify-between md:justify-end gap-3">
                   {item.remainingCards.length > 0 ? (
-                    <div className="flex items-center -space-x-6 overflow-x-auto py-1 max-w-[260px]">
+                    <div className="flex items-center -space-x-5 overflow-x-auto py-1 max-w-[230px]">
                       {item.remainingCards.map((c) => (
                         <PlayingCard
                           key={c.id}
@@ -140,22 +139,20 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
                       ))}
                     </div>
                   ) : (
-                    <span className="text-xs text-emerald-300/80">
-                      Hết bài
-                    </span>
+                    <span className="text-xs text-pink-300">Hết bài</span>
                   )}
 
                   <div
-                    className={`font-mono tabular-nums font-semibold text-sm sm:text-base w-28 text-right shrink-0 ${
+                    className={`font-mono tabular-nums font-semibold text-sm sm:text-base text-right shrink-0 ${
                       item.netChange > 0
-                        ? 'text-emerald-400'
+                        ? 'text-emerald-300'
                         : item.netChange < 0
-                          ? 'text-rose-400'
-                          : 'text-stone-300'
+                          ? 'text-rose-300'
+                          : 'text-pink-100'
                     }`}
                   >
                     {item.netChange > 0 ? '+' : ''}
-                    {item.netChange.toLocaleString('vi-VN')} xu
+                    {formatVND(item.netChange)}
                   </div>
                 </div>
               </div>
@@ -164,11 +161,11 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 bg-[#091a13] border-t border-emerald-800/60 flex items-center justify-end gap-3">
+        <div className="px-5 sm:px-6 py-4 bg-[#1d0714] border-t border-pink-400/20 flex items-center justify-end gap-3 pb-safe">
           <button
             type="button"
             onClick={onReturnMenu}
-            className="px-4 py-2.5 rounded-lg text-sm font-medium text-stone-300 hover:text-white hover:bg-emerald-900/50 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+            className="px-4 py-2.5 rounded-xl text-sm font-medium text-pink-100/85 hover:text-white hover:bg-pink-900/50 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
           >
             {returnLabel}
           </button>
@@ -176,12 +173,12 @@ export const RoundSummaryModal: React.FC<RoundSummaryModalProps> = ({
             <button
               type="button"
               onClick={onNextRound}
-              className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-amber-400 text-stone-950 hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-pink-500 text-white hover:bg-pink-400 transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
             >
               Chơi ván tiếp
             </button>
           ) : (
-            <span className="text-sm text-amber-200/90 font-medium px-2">
+            <span className="text-sm text-pink-200 font-medium px-2">
               Đang chờ chủ phòng chia ván tiếp...
             </span>
           )}

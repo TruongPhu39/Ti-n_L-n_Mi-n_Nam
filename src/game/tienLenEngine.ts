@@ -67,6 +67,14 @@ export function formatCardShort(card: Card): string {
   return `${RANK_LABELS[card.rank]}${SUIT_SYMBOLS[card.suit]}`;
 }
 
+export function formatVND(amount: number): string {
+  return `${amount.toLocaleString('vi-VN')} VNĐ`;
+}
+
+export function formatVNDCompact(amount: number): string {
+  return `${amount.toLocaleString('vi-VN')}₫`;
+}
+
 export function createDeck(): Card[] {
   const deck: Card[] = [];
   for (let r = 0; r <= 12; r++) {

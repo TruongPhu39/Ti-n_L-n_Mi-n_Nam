@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CardBack } from './PlayingCard';
+import { formatVND, formatVNDCompact } from '../game/tienLenEngine';
 
 export interface PlayerProfile {
   id: number;
@@ -17,7 +18,7 @@ interface OpponentSeatProps {
   hasPassed: boolean;
   finishRank: number | null;
   lastActionText: string | null;
-  orientation: 'west' | 'north' | 'east';
+  orientation: 'west' | 'north' | 'east' | 'mobile-strip';
   chatBubble?: string | null;
   isDisconnected?: boolean;
 }
@@ -49,7 +50,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     : finishRank
       ? RANK_LABELS_VI[finishRank]
       : isActiveTurn
-        ? 'Đang suy nghĩ'
+        ? 'Đang đánh'
         : hasPassed
           ? 'Bỏ lượt'
           : lastActionText || 'Đang chờ';
@@ -58,13 +59,65 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     ? 'text-rose-300'
     : finishRank
       ? finishRank === 1
-        ? 'text-amber-300'
-        : 'text-stone-300'
+        ? 'text-pink-200 font-semibold'
+        : 'text-pink-100/70'
       : isActiveTurn
-        ? 'text-amber-300 font-semibold'
+        ? 'text-pink-200 font-semibold'
         : hasPassed
-          ? 'text-stone-400'
-          : 'text-emerald-200/80';
+          ? 'text-pink-200/50'
+          : 'text-pink-200/80';
+
+  if (orientation === 'mobile-strip') {
+    return (
+      <div
+        className={`relative flex flex-col justify-between p-2 rounded-2xl border transition-colors duration-200 min-w-0 ${
+          isActiveTurn
+            ? 'bg-[#461230]/95 border-pink-400 shadow-[0_0_16px_rgba(244,114,182,0.35)]'
+            : 'bg-[#2a0b1d]/85 border-pink-400/20'
+        }`}
+      >
+        {chatBubble && (
+          <div className="animate-callout-pop absolute -bottom-7 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded-lg bg-pink-50 text-[#260618] text-[11px] font-medium shadow-lg whitespace-nowrap max-w-[130px] truncate">
+            {chatBubble}
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="w-6 h-6 rounded-full overflow-hidden border border-pink-300/35 bg-[#3d102a] shrink-0 flex items-center justify-center">
+            {!imgFailed && player.avatarUrl ? (
+              <img
+                src={player.avatarUrl}
+                alt={player.name}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-[9px] font-bold text-pink-200">
+                {player.initials}
+              </span>
+            )}
+          </div>
+          <div className="text-[11px] font-semibold text-pink-50 truncate min-w-0 flex-1">
+            {player.name}
+          </div>
+        </div>
+
+        <div className="mt-1 text-[10px] font-mono tabular-nums font-semibold text-pink-300 truncate">
+          {formatVNDCompact(xu)}
+        </div>
+
+        <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
+          <span className={`truncate ${statusStyle}`}>{statusText}</span>
+          {cardCount > 0 && (
+            <span className="font-mono tabular-nums font-semibold text-pink-100 bg-[#1d0714]/90 border border-pink-400/25 px-1.5 py-0.5 rounded shrink-0">
+              {cardCount} lá
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const isHorizontal = orientation === 'north';
 
@@ -77,20 +130,20 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
       }`}
     >
       {chatBubble && (
-        <div className="animate-callout-pop absolute -top-9 left-1/2 -translate-x-1/2 z-30 px-2.5 py-1 rounded-lg bg-stone-100 text-stone-900 text-xs font-medium shadow-lg whitespace-nowrap max-w-[180px] truncate">
+        <div className="animate-callout-pop absolute -top-9 left-1/2 -translate-x-1/2 z-30 px-2.5 py-1 rounded-lg bg-pink-50 text-[#260618] text-xs font-medium shadow-lg whitespace-nowrap max-w-[180px] truncate">
           {chatBubble}
         </div>
       )}
 
       {/* Avatar + Name Card */}
       <div
-        className={`relative flex items-center gap-2.5 px-3 py-2 rounded-xl border transition-colors duration-200 ${
+        className={`relative flex items-center gap-2.5 px-3 py-2 rounded-2xl border transition-colors duration-200 ${
           isActiveTurn
-            ? 'bg-[#0c261c]/95 border-amber-400/90 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
-            : 'bg-[#091d15]/85 border-emerald-900/70'
+            ? 'bg-[#461230]/95 border-pink-400 shadow-[0_0_20px_rgba(244,114,182,0.32)]'
+            : 'bg-[#2a0b1d]/85 border-pink-400/25'
         }`}
       >
-        <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden border border-amber-200/30 bg-slate-800 shrink-0 flex items-center justify-center">
+        <div className="relative w-11 h-11 rounded-full overflow-hidden border border-pink-300/35 bg-[#3d102a] shrink-0 flex items-center justify-center">
           {!imgFailed && player.avatarUrl ? (
             <img
               src={player.avatarUrl}
@@ -100,7 +153,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
               className="w-full h-full object-cover"
             />
           ) : (
-            <span className="text-sm font-bold text-amber-200">
+            <span className="text-sm font-bold text-pink-200">
               {player.initials}
             </span>
           )}
@@ -108,14 +161,14 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
 
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-xs sm:text-sm font-semibold text-stone-100 truncate max-w-[96px] sm:max-w-[120px]">
+            <span className="text-sm font-semibold text-pink-50 truncate max-w-[120px]">
               {player.name}
             </span>
           </div>
-          <div className="text-[11px] sm:text-xs font-mono tabular-nums text-amber-300/90">
-            {xu.toLocaleString('vi-VN')} xu
+          <div className="text-xs font-mono tabular-nums text-pink-300">
+            {formatVND(xu)}
           </div>
-          <div className={`text-[11px] truncate max-w-[120px] ${statusStyle}`}>
+          <div className={`text-[11px] truncate max-w-[130px] ${statusStyle}`}>
             {statusText}
           </div>
         </div>
@@ -124,12 +177,12 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
       {/* Card count fan */}
       {cardCount > 0 && (
         <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center -space-x-5">
+          <div className="flex items-center -space-x-4">
             {Array.from({ length: visibleBacks }).map((_, idx) => (
               <CardBack key={idx} size="xs" />
             ))}
           </div>
-          <span className="text-xs font-mono tabular-nums font-semibold text-stone-200 bg-[#071811]/85 border border-emerald-800/60 px-2 py-0.5 rounded">
+          <span className="text-xs font-mono tabular-nums font-semibold text-pink-100 bg-[#1d0714]/85 border border-pink-400/30 px-2 py-0.5 rounded">
             {cardCount} lá
           </span>
         </div>

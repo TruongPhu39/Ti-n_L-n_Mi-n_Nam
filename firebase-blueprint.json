@@ -2,7 +2,7 @@
   "entities": {
     "Room": {
       "title": "Room",
-      "description": "Multiplayer Tiến Lên room table state and public seat metadata",
+      "description": "Multiplayer Kim Chi Tiến Lên room table state and public seat metadata",
       "type": "object",
       "properties": {
         "roomCode": {

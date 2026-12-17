@@ -93,7 +93,7 @@ service cloud.firestore {
         isValidId(data.hostUid) &&
         data.phase in ['LOBBY', 'PLAYING', 'ROUND_SUMMARY'] &&
         data.mode in ['MIEN_NAM', 'DEM_LA'] &&
-        data.bet in [100, 500, 1000] &&
+        data.bet in [1000, 5000, 10000] &&
         data.fillWithAI is bool &&
         data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 10000 &&
         data.hostSeatIndex is int && data.hostSeatIndex >= 0 && data.hostSeatIndex <= 3 &&

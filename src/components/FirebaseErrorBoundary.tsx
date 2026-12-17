@@ -24,19 +24,19 @@ export class FirebaseErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full bg-[#071811] text-stone-100 flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-2xl bg-[#0b2319] border border-emerald-800/70 p-6 space-y-4 shadow-2xl">
-            <h2 className="font-display text-xl font-bold text-amber-200">
-              Không thể đồng bộ phòng chơi
+        <div className="min-h-screen w-full velvet-pink-table text-pink-50 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-3xl bg-[#2d0c20] border border-pink-400/30 p-6 space-y-4 shadow-2xl">
+            <h2 className="font-display text-xl font-bold text-pink-200">
+              Kim Chi Tiến Lên — Lỗi đồng bộ
             </h2>
-            <p className="text-sm text-stone-300 leading-relaxed">
+            <p className="text-sm text-pink-100/80 leading-relaxed">
               Kết nối tới máy chủ phòng bài gặp sự cố tạm thời. Bạn có thể tải
               lại trang để tiếp tục.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2.5 rounded-lg bg-amber-400 text-stone-950 font-semibold text-sm hover:bg-amber-300 transition-colors"
+              className="w-full py-3 rounded-xl bg-pink-500 text-white font-semibold text-sm hover:bg-pink-400 transition-colors min-h-[44px]"
             >
               Tải lại trang
             </button>

@@ -21,6 +21,8 @@ import {
   createDeck,
   Difficulty,
   findThreeSpadeOwner,
+  formatVND,
+  formatVNDCompact,
   GameMode,
   getChopPenaltyMultiplier,
   isChopPlay,
@@ -55,8 +57,9 @@ interface PersistedStats {
   playerName?: string;
 }
 
-const STORAGE_KEY = 'tien_len_quan_state_v1';
-const DEFAULT_XU = [20000, 20000, 20000, 20000];
+const STORAGE_KEY = 'kim_chi_tien_len_state_v2';
+const LEGACY_STORAGE_KEY = 'kim_chi_tien_len_state_v1';
+const DEFAULT_XU = [100_000_000, 100_000_000, 100_000_000, 100_000_000];
 
 const PLAYERS: PlayerProfile[] = [
   {
@@ -91,9 +94,9 @@ const PLAYERS: PlayerProfile[] = [
 
 function loadSavedStats(): PersistedStats {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedStats>;
+    const rawV2 = localStorage.getItem(STORAGE_KEY);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2) as Partial<PersistedStats>;
       return {
         xu:
           Array.isArray(parsed.xu) && parsed.xu.length === 4
@@ -106,7 +109,31 @@ function loadSavedStats(): PersistedStats {
           parsed.difficulty === 'EASY' || parsed.difficulty === 'HARD'
             ? parsed.difficulty
             : 'MEDIUM',
-        bet: [100, 500, 1000].includes(parsed.bet ?? 500) ? parsed.bet! : 500,
+        bet: [1000, 5000, 10000].includes(parsed.bet ?? 1000)
+          ? parsed.bet!
+          : 1000,
+        soundEnabled: parsed.soundEnabled ?? true,
+        playerName:
+          typeof parsed.playerName === 'string' && parsed.playerName.trim()
+            ? parsed.playerName.trim()
+            : 'Người chơi',
+      };
+    }
+    const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (rawV1) {
+      const parsed = JSON.parse(rawV1) as Partial<PersistedStats>;
+      return {
+        xu: [...DEFAULT_XU],
+        gamesPlayed: parsed.gamesPlayed ?? 0,
+        wins: parsed.wins ?? 0,
+        mode: parsed.mode === 'DEM_LA' ? 'DEM_LA' : 'MIEN_NAM',
+        difficulty:
+          parsed.difficulty === 'EASY' || parsed.difficulty === 'HARD'
+            ? parsed.difficulty
+            : 'MEDIUM',
+        bet: [1000, 5000, 10000].includes(parsed.bet ?? 1000)
+          ? parsed.bet!
+          : 1000,
         soundEnabled: parsed.soundEnabled ?? true,
         playerName:
           typeof parsed.playerName === 'string' && parsed.playerName.trim()
@@ -123,7 +150,7 @@ function loadSavedStats(): PersistedStats {
     wins: 0,
     mode: 'MIEN_NAM',
     difficulty: 'MEDIUM',
-    bet: 500,
+    bet: 1000,
     soundEnabled: true,
     playerName: 'Người chơi',
   };
@@ -193,8 +220,6 @@ export default function App() {
     null,
     null,
   ]);
-  const [midRoundChopNet, setMidRoundChopNet] = useState<number[]>([0, 0, 0, 0]);
-  const [chopNotes, setChopNotes] = useState<string[][]>([[], [], [], []]);
   const [calloutText, setCalloutText] = useState<string | null>(null);
 
   const [roundSummaries, setRoundSummaries] = useState<PlayerRoundSummary[]>(
@@ -202,7 +227,6 @@ export default function App() {
   );
   const [instantWinReason, setInstantWinReason] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState<boolean>(false);
-  const [feltFailed, setFeltFailed] = useState<boolean>(false);
 
   const calloutTimerRef = useRef<number | null>(null);
 
@@ -252,8 +276,7 @@ export default function App() {
     (
       finalHands: Card[][],
       orderedFinishers: number[],
-      chopNet: number[],
-      perPlayerChopNotes: string[][],
+      baseBalances: number[],
       instantReason: string | null
     ) => {
       const fullRanking = [...orderedFinishers];
@@ -266,11 +289,6 @@ export default function App() {
       const winnerId = fullRanking[0];
       const netChanges = [0, 0, 0, 0];
       const notesByPlayer: string[][] = [[], [], [], []];
-
-      for (let i = 0; i < 4; i++) {
-        netChanges[i] += chopNet[i];
-        notesByPlayer[i].push(...perPlayerChopNotes[i]);
-      }
 
       if (instantReason) {
         const mult = 4;
@@ -344,14 +362,14 @@ export default function App() {
         }
       }
 
-      const updatedXu = playerXu.map((val, idx) =>
+      const updatedXu = baseBalances.map((val, idx) =>
         Math.max(0, val + netChanges[idx])
       );
 
       // Replenish AI opponents automatically if they hit 0 so the table stays fun
       for (let i = 1; i < 4; i++) {
         if (updatedXu[i] < bet) {
-          updatedXu[i] = 10000;
+          updatedXu[i] = 100_000_000;
         }
       }
 
@@ -377,7 +395,7 @@ export default function App() {
       setRoundSummaries(summaries);
       setGameState('ROUND_SUMMARY');
     },
-    [bet, mode, playerXu]
+    [bet, mode]
   );
 
   const startRound = useCallback(
@@ -405,8 +423,6 @@ export default function App() {
       setFinishOrder([]);
       setMustInclude3Spade(isFirstGame);
       setLastActions([null, null, null, null]);
-      setMidRoundChopNet([0, 0, 0, 0]);
-      setChopNotes([[], [], [], []]);
       setRoundNumber(nextRoundNum);
       setInstantWinReason(null);
       setRoundSummaries([]);
@@ -423,8 +439,7 @@ export default function App() {
           finalizeRound(
             dealtHands,
             [pid],
-            [0, 0, 0, 0],
-            [[], [], [], []],
+            playerXu,
             `${PLAYERS[pid].name}: ${instant.reason}`
           );
           return;
@@ -447,7 +462,7 @@ export default function App() {
         );
       }
     },
-    [finalizeRound, lastWinnerId, roundNumber, showCallout]
+    [finalizeRound, lastWinnerId, playerXu, roundNumber, showCallout]
   );
 
   // Advance turn or finish trick
@@ -458,8 +473,7 @@ export default function App() {
       nextLastPlay: { playerId: number; combo: ComboInfo } | null,
       nextPassed: Set<number>,
       actorId: number,
-      nextChopNet: number[],
-      nextChopNotes: string[][]
+      currentBalances: number[]
     ) => {
       // Check round end condition
       const isRoundOver =
@@ -468,13 +482,7 @@ export default function App() {
           : nextFinishOrder.length >= 3;
 
       if (isRoundOver) {
-        finalizeRound(
-          nextHands,
-          nextFinishOrder,
-          nextChopNet,
-          nextChopNotes,
-          null
-        );
+        finalizeRound(nextHands, nextFinishOrder, currentBalances, null);
         return;
       }
 
@@ -535,26 +543,25 @@ export default function App() {
         idx === playerId ? h.filter((c) => !playedIds.has(c.id)) : h
       );
 
-      const nextChopNet = [...midRoundChopNet];
-      const nextChopNotes = chopNotes.map((arr) => [...arr]);
+      let nextBalances = playerXu;
+      let choppedVictim: { id: number; amount: number } | null = null;
 
-      // Check Chặt Heo / Hàng
+      // Check Chặt Heo / Hàng — cộng trừ tiền ngay lập tức tại lượt chặt
       if (prevPlay && isChopPlay(combo, prevPlay.combo)) {
         const mult = getChopPenaltyMultiplier(prevPlay.combo);
         if (mult > 0) {
           const amount = mult * bet;
           const victimId = prevPlay.playerId;
-          nextChopNet[victimId] -= amount;
-          nextChopNet[playerId] += amount;
-          nextChopNotes[playerId].push(
-            `Chặt ${prevPlay.combo.label} (+${amount.toLocaleString('vi-VN')})`
-          );
-          nextChopNotes[victimId].push(
-            `Bị chặt ${prevPlay.combo.label} (-${amount.toLocaleString('vi-VN')})`
-          );
+          nextBalances = playerXu.map((val, idx) => {
+            if (idx === victimId) return Math.max(0, val - amount);
+            if (idx === playerId) return val + amount;
+            return val;
+          });
+          setPlayerXu(nextBalances);
+          choppedVictim = { id: victimId, amount };
           soundFX.playChop();
           showCallout(
-            `CHẶT! ${PLAYERS[playerId].name} chặt ${prevPlay.combo.label} (+${amount.toLocaleString('vi-VN')} xu)`
+            `CHẶT! ${PLAYERS[playerId].name} chặt ${prevPlay.combo.label} (+${formatVND(amount)})`
           );
         } else {
           soundFX.playCard();
@@ -578,11 +585,13 @@ export default function App() {
       setLastPlay(nextPlayObj);
       setMustInclude3Spade(false);
       setFinishOrder(nextFinishOrder);
-      setMidRoundChopNet(nextChopNet);
-      setChopNotes(nextChopNotes);
       setLastActions((prev) => {
         const copy = [...prev];
         copy[playerId] = `Đánh ${combo.label}`;
+        if (choppedVictim) {
+          copy[choppedVictim.id] =
+            `Bị chặt (-${formatVNDCompact(choppedVictim.amount)})`;
+        }
         return copy;
       });
 
@@ -598,19 +607,17 @@ export default function App() {
         nextPlayObj,
         passedPlayers,
         playerId,
-        nextChopNet,
-        nextChopNotes
+        nextBalances
       );
     },
     [
       advanceAfterAction,
       bet,
-      chopNotes,
       finishOrder,
       hands,
       lastPlay,
-      midRoundChopNet,
       passedPlayers,
+      playerXu,
       showCallout,
     ]
   );
@@ -639,18 +646,16 @@ export default function App() {
         lastPlay,
         nextPassed,
         playerId,
-        midRoundChopNet,
-        chopNotes
+        playerXu
       );
     },
     [
       advanceAfterAction,
-      chopNotes,
       finishOrder,
       hands,
       lastPlay,
-      midRoundChopNet,
       passedPlayers,
+      playerXu,
     ]
   );
 
@@ -847,7 +852,7 @@ export default function App() {
   ]);
 
   const handleTopUpXu = () => {
-    setPlayerXu((prev) => [prev[0] + 5000, prev[1], prev[2], prev[3]]);
+    setPlayerXu((prev) => [prev[0] + 50_000_000, prev[1], prev[2], prev[3]]);
     soundFX.playWin();
   };
 
@@ -901,41 +906,35 @@ export default function App() {
       gamesPlayed > 0 ? Math.round((wins / gamesPlayed) * 100) : 0;
 
     return (
-      <div className="relative min-h-screen w-full overflow-x-hidden bg-[#071811] text-stone-100 flex flex-col">
-        {/* Background Felt Table Image */}
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          {!feltFailed ? (
-            <img
-              src="/src/assets/images/tien_len_felt_table_1797393936647.jpg"
-              alt=""
-              referrerPolicy="no-referrer"
-              onError={() => setFeltFailed(true)}
-              className="w-full h-full object-cover opacity-55"
-            />
-          ) : null}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(16,68,45,0.45)_0%,_rgba(5,17,12,0.92)_100%)]" />
-        </div>
-
-        {/* 3-Zone Top Bar */}
-        <header className="relative z-10 flex items-center justify-between gap-8 px-6 sm:px-10 py-4 border-b border-emerald-900/60 bg-[#071912]/80 backdrop-blur-sm">
-          <span className="font-display text-xl font-bold tracking-tight text-amber-200 whitespace-nowrap shrink-0">
-            Tiến Lên Quán
+      <div className="relative min-h-screen w-full overflow-x-hidden velvet-pink-table text-pink-50 flex flex-col">
+        {/* Compact Mobile-First Header */}
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-8 py-3 border-b border-pink-400/20 bg-[#220817]/90 backdrop-blur-md">
+          <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-pink-200 whitespace-nowrap shrink-0">
+            Kim Chi Tiến Lên
           </span>
 
-          <nav className="hidden sm:flex items-center gap-6 text-sm text-stone-300">
+          <nav className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm text-pink-100/85">
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0"
+              className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 min-h-[40px] px-1"
             >
               Luật chơi
             </button>
             <button
               type="button"
               onClick={() => setSoundEnabled((s) => !s)}
-              className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0"
+              aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+              className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[40px] px-1"
             >
-              Âm thanh: {soundEnabled ? 'Bật' : 'Tắt'}
+              {soundEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-pink-300/45" />
+              )}
+              <span className="hidden sm:inline">
+                {soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}
+              </span>
             </button>
           </nav>
 
@@ -945,33 +944,33 @@ export default function App() {
               setMenuTab('CREATE_ROOM');
               mp.clearError();
             }}
-            className="px-4 py-2 text-sm font-semibold rounded-lg bg-amber-400 text-stone-950 hover:bg-amber-300 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+            className="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-pink-500 text-white hover:bg-pink-400 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
           >
-            Tạo phòng bạn bè
+            Tạo phòng
           </button>
         </header>
 
         {/* Main Content */}
-        <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-8 py-10">
-          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+        <main className="relative z-10 flex-1 flex items-center justify-center px-3.5 sm:px-8 py-5 sm:py-8 pb-safe">
+          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 items-stretch">
             {/* Left: Title & Config */}
-            <div className="lg:col-span-7 rounded-2xl bg-[#0b2319]/90 border border-emerald-800/70 p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
-              <div className="space-y-5">
+            <div className="lg:col-span-7 rounded-3xl bg-[#2d0c20]/90 border border-pink-400/25 p-5 sm:p-8 flex flex-col justify-between shadow-2xl">
+              <div className="space-y-4 sm:space-y-5">
                 <div>
-                  <p className="text-xs text-amber-300/90 font-medium">
-                    Bài Lá Truyền Thống · Chơi Đơn & Chơi Phòng Online
+                  <p className="text-xs text-pink-300 font-medium">
+                    Tiến Lên Miền Nam · Chơi Đơn & Tạo Phòng Bạn Bè
                   </p>
-                  <h1 className="font-display text-3xl sm:text-4xl font-bold text-stone-50 mt-1.5 [text-wrap:balance]">
-                    Tiến Lên Miền Nam
+                  <h1 className="font-display text-3xl sm:text-4xl font-bold text-pink-50 mt-1 [text-wrap:balance]">
+                    Kim Chi Tiến Lên
                   </h1>
-                  <p className="text-sm sm:text-base text-stone-300 mt-2 leading-relaxed">
-                    Đánh bài cùng máy hoặc tạo phòng gửi mã mời bạn bè vào so tài
-                    trực tiếp trên cùng một bàn.
+                  <p className="text-xs sm:text-sm text-pink-100/80 mt-1.5 leading-relaxed">
+                    Giao diện tối ưu cho điện thoại. Đánh với máy hoặc tạo phòng
+                    mời bạn bè cùng so tài, tính điểm VNĐ từng lá cực nét.
                   </p>
                 </div>
 
                 {/* 3-Tab Play Mode Switch */}
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#071811] border border-emerald-900/70">
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1d0714] border border-pink-400/20">
                   {(
                     [
                       ['SOLO', 'Chơi với Máy'],
@@ -986,10 +985,10 @@ export default function App() {
                         setMenuTab(tab);
                         mp.clearError();
                       }}
-                      className={`py-2.5 px-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+                      className={`py-2.5 px-2 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap min-h-[42px] ${
                         menuTab === tab
-                          ? 'bg-emerald-800 text-amber-100 shadow-sm'
-                          : 'text-stone-400 hover:text-stone-200'
+                          ? 'bg-pink-500 text-white shadow-sm'
+                          : 'text-pink-200/70 hover:text-white'
                       }`}
                     >
                       {label}
@@ -998,7 +997,7 @@ export default function App() {
                 </div>
 
                 {mp.error && menuTab !== 'SOLO' && (
-                  <div className="px-3.5 py-2.5 rounded-lg bg-rose-950/70 border border-rose-700/70 text-xs sm:text-sm text-rose-200">
+                  <div className="px-3.5 py-2.5 rounded-xl bg-rose-950/80 border border-rose-500/50 text-xs sm:text-sm text-rose-200">
                     {mp.error}
                   </div>
                 )}
@@ -1006,18 +1005,18 @@ export default function App() {
                 {/* Tab 1: Solo */}
                 {menuTab === 'SOLO' && (
                   <>
-                    <div className="space-y-2">
-                      <label className="block text-xs font-medium text-stone-300">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-pink-200/80">
                         Thể thức chơi
                       </label>
-                      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#071811] border border-emerald-900/70">
+                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#1d0714] border border-pink-400/20">
                         <button
                           type="button"
                           onClick={() => setMode('MIEN_NAM')}
-                          className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                          className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap min-h-[42px] ${
                             mode === 'MIEN_NAM'
-                              ? 'bg-emerald-800 text-amber-100 shadow-sm'
-                              : 'text-stone-400 hover:text-stone-200'
+                              ? 'bg-pink-500 text-white shadow-sm'
+                              : 'text-pink-200/70 hover:text-white'
                           }`}
                         >
                           Miền Nam Chuẩn
@@ -1025,10 +1024,10 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setMode('DEM_LA')}
-                          className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                          className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap min-h-[42px] ${
                             mode === 'DEM_LA'
-                              ? 'bg-emerald-800 text-amber-100 shadow-sm'
-                              : 'text-stone-400 hover:text-stone-200'
+                              ? 'bg-pink-500 text-white shadow-sm'
+                              : 'text-pink-200/70 hover:text-white'
                           }`}
                         >
                           Đếm Lá
@@ -1036,12 +1035,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <label className="block text-xs font-medium text-stone-300">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-pink-200/80">
                           Trình độ đối thủ
                         </label>
-                        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#071811] border border-emerald-900/70">
+                        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1d0714] border border-pink-400/20">
                           {(
                             [
                               ['EASY', 'Dễ'],
@@ -1053,10 +1052,10 @@ export default function App() {
                               key={val}
                               type="button"
                               onClick={() => setDifficulty(val)}
-                              className={`py-2 px-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                              className={`py-2 px-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap min-h-[40px] ${
                                 difficulty === val
-                                  ? 'bg-emerald-800 text-amber-100'
-                                  : 'text-stone-400 hover:text-stone-200'
+                                  ? 'bg-pink-500 text-white'
+                                  : 'text-pink-200/70 hover:text-white'
                               }`}
                             >
                               {label}
@@ -1065,23 +1064,27 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <label className="block text-xs font-medium text-stone-300">
-                          Mức cược mỗi ván
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-pink-200/80">
+                          Mức cược (1 lá)
                         </label>
-                        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#071811] border border-emerald-900/70">
-                          {[100, 500, 1000].map((val) => (
+                        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1d0714] border border-pink-400/20">
+                          {[1000, 5000, 10000].map((val) => (
                             <button
                               key={val}
                               type="button"
                               onClick={() => setBet(val)}
-                              className={`py-2 px-2 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors whitespace-nowrap ${
+                              className={`py-2 px-1.5 rounded-xl text-xs font-mono tabular-nums font-medium transition-colors whitespace-nowrap min-h-[40px] ${
                                 bet === val
-                                  ? 'bg-emerald-800 text-amber-100'
-                                  : 'text-stone-400 hover:text-stone-200'
+                                  ? 'bg-pink-500 text-white'
+                                  : 'text-pink-200/70 hover:text-white'
                               }`}
                             >
-                              {val.toLocaleString('vi-VN')}
+                              {val === 1000
+                                ? '1.000₫'
+                                : val === 5000
+                                  ? '5.000₫'
+                                  : '10.000₫'}
                             </button>
                           ))}
                         </div>
@@ -1092,11 +1095,11 @@ export default function App() {
 
                 {/* Tab 2: Create Room */}
                 {menuTab === 'CREATE_ROOM' && (
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     <div className="space-y-1.5">
                       <label
                         htmlFor="host-name-input"
-                        className="block text-xs font-medium text-stone-300"
+                        className="block text-xs font-medium text-pink-200/80"
                       >
                         Tên hiển thị của bạn
                       </label>
@@ -1107,23 +1110,23 @@ export default function App() {
                         onChange={(e) => setPlayerName(e.target.value)}
                         maxLength={20}
                         placeholder="Nhập tên của bạn..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#071811] border border-emerald-800/80 text-sm text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#1d0714] border border-pink-400/30 text-sm text-pink-50 placeholder:text-pink-200/40 focus:outline-none focus:border-pink-400 min-h-[44px]"
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-stone-300">
+                        <label className="block text-xs font-medium text-pink-200/80">
                           Thể thức
                         </label>
-                        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#071811] border border-emerald-900/70">
+                        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#1d0714] border border-pink-400/20">
                           <button
                             type="button"
                             onClick={() => setMode('MIEN_NAM')}
-                            className={`py-2 px-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                            className={`py-2 px-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap min-h-[40px] ${
                               mode === 'MIEN_NAM'
-                                ? 'bg-emerald-800 text-amber-100'
-                                : 'text-stone-400 hover:text-stone-200'
+                                ? 'bg-pink-500 text-white'
+                                : 'text-pink-200/70 hover:text-white'
                             }`}
                           >
                             Miền Nam
@@ -1131,10 +1134,10 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setMode('DEM_LA')}
-                            className={`py-2 px-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                            className={`py-2 px-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap min-h-[40px] ${
                               mode === 'DEM_LA'
-                                ? 'bg-emerald-800 text-amber-100'
-                                : 'text-stone-400 hover:text-stone-200'
+                                ? 'bg-pink-500 text-white'
+                                : 'text-pink-200/70 hover:text-white'
                             }`}
                           >
                             Đếm Lá
@@ -1143,22 +1146,26 @@ export default function App() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-stone-300">
-                          Mức cược
+                        <label className="block text-xs font-medium text-pink-200/80">
+                          Mức cược (1 lá)
                         </label>
-                        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#071811] border border-emerald-900/70">
-                          {[100, 500, 1000].map((val) => (
+                        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[#1d0714] border border-pink-400/20">
+                          {[1000, 5000, 10000].map((val) => (
                             <button
                               key={val}
                               type="button"
                               onClick={() => setBet(val)}
-                              className={`py-2 px-2 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors whitespace-nowrap ${
+                              className={`py-2 px-1.5 rounded-xl text-xs font-mono tabular-nums font-medium transition-colors whitespace-nowrap min-h-[40px] ${
                                 bet === val
-                                  ? 'bg-emerald-800 text-amber-100'
-                                  : 'text-stone-400 hover:text-stone-200'
+                                  ? 'bg-pink-500 text-white'
+                                  : 'text-pink-200/70 hover:text-white'
                               }`}
                             >
-                              {val}
+                              {val === 1000
+                                ? '1.000₫'
+                                : val === 5000
+                                  ? '5.000₫'
+                                  : '10.000₫'}
                             </button>
                           ))}
                         </div>
@@ -1168,10 +1175,10 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setFillWithAI((f) => !f)}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors ${
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors min-h-[44px] ${
                         fillWithAI
-                          ? 'bg-emerald-950/80 border-emerald-600/70 text-emerald-100'
-                          : 'bg-[#071811] border-emerald-900/70 text-stone-400'
+                          ? 'bg-pink-500/20 border-pink-400/60 text-pink-100'
+                          : 'bg-[#1d0714] border-pink-400/20 text-pink-200/60'
                       }`}
                     >
                       <span>Bù AI vào ghế trống nếu chưa đủ 4 người</span>
@@ -1184,11 +1191,11 @@ export default function App() {
 
                 {/* Tab 3: Join Room */}
                 {menuTab === 'JOIN_ROOM' && (
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     <div className="space-y-1.5">
                       <label
                         htmlFor="join-name-input"
-                        className="block text-xs font-medium text-stone-300"
+                        className="block text-xs font-medium text-pink-200/80"
                       >
                         Tên hiển thị của bạn
                       </label>
@@ -1199,14 +1206,14 @@ export default function App() {
                         onChange={(e) => setPlayerName(e.target.value)}
                         maxLength={20}
                         placeholder="Nhập tên của bạn..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#071811] border border-emerald-800/80 text-sm text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#1d0714] border border-pink-400/30 text-sm text-pink-50 placeholder:text-pink-200/40 focus:outline-none focus:border-pink-400 min-h-[44px]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
                       <label
                         htmlFor="join-code-input"
-                        className="block text-xs font-medium text-stone-300"
+                        className="block text-xs font-medium text-pink-200/80"
                       >
                         Mã phòng 6 ký tự từ bạn bè
                       </label>
@@ -1219,14 +1226,14 @@ export default function App() {
                         }
                         maxLength={8}
                         placeholder="Ví dụ: TL842K"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#071811] border border-emerald-800/80 font-mono uppercase tracking-widest text-base text-amber-200 placeholder:text-stone-500 placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-amber-400"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#1d0714] border border-pink-400/30 font-mono uppercase tracking-widest text-base text-pink-200 placeholder:text-pink-200/40 placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-pink-400 min-h-[44px]"
                       />
                     </div>
                   </div>
                 )}
 
                 {menuTab !== 'SOLO' && (
-                  <p className="text-xs text-stone-400">
+                  <p className="text-xs text-pink-200/70">
                     {mp.user
                       ? `Tài khoản phòng: ${mp.user.displayName || mp.user.email}`
                       : 'Khi bấm sẽ mở cửa sổ đăng nhập Google để đồng bộ phòng trực tuyến.'}
@@ -1234,12 +1241,12 @@ export default function App() {
                 )}
               </div>
 
-              <div className="mt-6 pt-5 border-t border-emerald-900/60 flex flex-wrap items-center gap-3">
+              <div className="mt-5 pt-4 border-t border-pink-400/15 flex flex-wrap items-center gap-3">
                 {menuTab === 'SOLO' && (
                   <button
                     type="button"
                     onClick={() => startRound(true)}
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-stone-950 font-semibold text-base hover:bg-amber-300 transition-colors whitespace-nowrap min-h-[48px]"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-pink-500 text-white font-semibold text-base hover:bg-pink-400 transition-colors whitespace-nowrap min-h-[48px]"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     Bắt đầu ván bài
@@ -1258,7 +1265,7 @@ export default function App() {
                         fillWithAI,
                       })
                     }
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-stone-950 font-semibold text-base hover:bg-amber-300 disabled:bg-stone-700 disabled:text-stone-300 disabled:cursor-wait transition-colors whitespace-nowrap min-h-[48px]"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-pink-500 text-white font-semibold text-base hover:bg-pink-400 disabled:bg-[#4b1a36] disabled:text-pink-200/60 disabled:cursor-wait transition-colors whitespace-nowrap min-h-[48px]"
                   >
                     <Users className="w-4 h-4" />
                     {mp.authBusy
@@ -1283,7 +1290,7 @@ export default function App() {
                         playerName,
                       })
                     }
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-400 text-stone-950 font-semibold text-base hover:bg-amber-300 disabled:bg-stone-700 disabled:text-stone-400 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[48px]"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-pink-500 text-white font-semibold text-base hover:bg-pink-400 disabled:bg-[#4b1a36] disabled:text-pink-200/60 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[48px]"
                   >
                     <LogIn className="w-4 h-4" />
                     {mp.authBusy
@@ -1297,7 +1304,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setRulesOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-emerald-700/70 text-stone-200 hover:bg-emerald-900/50 transition-colors text-sm font-medium whitespace-nowrap min-h-[48px]"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-pink-400/30 text-pink-100 hover:bg-pink-900/50 transition-colors text-sm font-medium whitespace-nowrap min-h-[48px]"
                 >
                   <BookOpen className="w-4 h-4" />
                   Xem luật chơi
@@ -1306,65 +1313,65 @@ export default function App() {
             </div>
 
             {/* Right: Player Ledger & Opponents Preview */}
-            <div className="lg:col-span-5 rounded-2xl bg-[#0b2319]/90 border border-emerald-800/70 p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
-              <div className="space-y-6">
+            <div className="lg:col-span-5 rounded-3xl bg-[#2d0c20]/90 border border-pink-400/25 p-5 sm:p-8 flex flex-col justify-between shadow-2xl">
+              <div className="space-y-5">
                 <div>
-                  <h2 className="font-display text-xl font-bold text-amber-200">
-                    Hồ sơ người chơi
+                  <h2 className="font-display text-xl font-bold text-pink-200">
+                    Ví người chơi
                   </h2>
-                  <div className="mt-4 grid grid-cols-3 gap-3 py-4 border-y border-emerald-900/70">
-                    <div>
-                      <div className="text-xs text-stone-400">Số xu</div>
-                      <div className="font-mono tabular-nums text-lg font-bold text-amber-300 mt-0.5">
-                        {playerXu[0].toLocaleString('vi-VN')}
+                  <div className="mt-3.5 grid grid-cols-2 gap-3 py-3.5 border-y border-pink-400/15">
+                    <div className="col-span-2">
+                      <div className="text-xs text-pink-200/65">Số dư</div>
+                      <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-pink-300 mt-0.5">
+                        {formatVND(playerXu[0])}
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs text-stone-400">Số ván</div>
-                      <div className="font-mono tabular-nums text-lg font-bold text-stone-100 mt-0.5">
+                      <div className="text-xs text-pink-200/65">Số ván</div>
+                      <div className="font-mono tabular-nums text-base sm:text-lg font-bold text-pink-50 mt-0.5">
                         {gamesPlayed}
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs text-stone-400">Tỉ lệ Nhất</div>
-                      <div className="font-mono tabular-nums text-lg font-bold text-emerald-300 mt-0.5">
+                      <div className="text-xs text-pink-200/65">Tỉ lệ Nhất</div>
+                      <div className="font-mono tabular-nums text-base sm:text-lg font-bold text-emerald-300 mt-0.5">
                         {winRate}%
                       </div>
                     </div>
                   </div>
-                  {playerXu[0] < 1000 && (
+                  {playerXu[0] < 10000 && (
                     <button
                       type="button"
                       onClick={handleTopUpXu}
-                      className="mt-3 text-xs font-medium text-amber-300 hover:text-amber-200 underline underline-offset-4"
+                      className="mt-3 text-xs font-medium text-pink-300 hover:text-pink-200 underline underline-offset-4"
                     >
-                      Nhận thêm 5,000 xu hỗ trợ miễn phí
+                      Nhận thêm 50.000.000 VNĐ hỗ trợ miễn phí
                     </button>
                   )}
                 </div>
 
                 <div>
-                  <h3 className="text-xs font-medium text-stone-400 mb-3">
+                  <h3 className="text-xs font-medium text-pink-200/70 mb-3">
                     Ba đối thủ cùng bàn
                   </h3>
                   <div className="space-y-3">
                     {PLAYERS.slice(1).map((opp) => (
                       <div
                         key={opp.id}
-                        className="flex items-center justify-between gap-3 py-1.5"
+                        className="flex items-center justify-between gap-3 py-1"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <img
                             src={opp.avatarUrl}
                             alt={opp.name}
                             referrerPolicy="no-referrer"
-                            className="w-10 h-10 rounded-full object-cover border border-amber-200/30 bg-slate-800"
+                            className="w-10 h-10 rounded-full object-cover border border-pink-300/40 bg-[#3d102a] shrink-0"
                           />
-                          <div>
-                            <div className="text-sm font-semibold text-stone-100">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-pink-50 truncate">
                               {opp.name}
                             </div>
-                            <div className="text-xs text-stone-400">
+                            <div className="text-xs text-pink-200/65 truncate">
                               {opp.id === 1
                                 ? 'Lối đánh chắc tay'
                                 : opp.id === 2
@@ -1373,8 +1380,8 @@ export default function App() {
                             </div>
                           </div>
                         </div>
-                        <span className="font-mono tabular-nums text-xs text-amber-300/90">
-                          {playerXu[opp.id].toLocaleString('vi-VN')} xu
+                        <span className="font-mono tabular-nums text-xs text-pink-300 shrink-0">
+                          {formatVND(playerXu[opp.id])}
                         </span>
                       </div>
                     ))}
@@ -1382,8 +1389,8 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-emerald-900/60 text-xs text-stone-400">
-                Tiến trình và số xu được lưu tự động trên trình duyệt của bạn.
+              <div className="mt-5 pt-4 border-t border-pink-400/15 text-xs text-pink-200/65">
+                Tiến trình và số dư VNĐ được lưu tự động trên trình duyệt của bạn.
               </div>
             </div>
           </div>
@@ -1401,32 +1408,19 @@ export default function App() {
     finishOrder.indexOf(0) !== -1 ? finishOrder.indexOf(0) + 1 : null;
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-[#06150f] text-stone-100 flex flex-col select-none">
-      {/* Felt Table Surface Background */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        {!feltFailed ? (
-          <img
-            src="/src/assets/images/tien_len_felt_table_1797393936647.jpg"
-            alt=""
-            referrerPolicy="no-referrer"
-            onError={() => setFeltFailed(true)}
-            className="w-full h-full object-cover opacity-70"
-          />
-        ) : null}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(16,74,48,0.35)_0%,_rgba(4,16,11,0.88)_100%)]" />
-      </div>
-
-      {/* Top Bar Contract (3 zones) */}
-      <header className="relative z-20 flex items-center justify-between gap-8 px-4 sm:px-8 py-3 border-b border-emerald-900/70 bg-[#071811]/85 backdrop-blur-sm shrink-0">
-        <span className="font-display text-lg font-bold tracking-tight text-amber-200 whitespace-nowrap shrink-0">
-          Tiến Lên Quán
+    <div className="relative h-[100dvh] w-full overflow-hidden velvet-pink-table text-pink-50 flex flex-col select-none">
+      {/* Compact Mobile-First Header */}
+      <header className="relative z-20 flex items-center justify-between gap-3 px-3 sm:px-6 py-2.5 border-b border-pink-400/20 bg-[#220817]/90 backdrop-blur-md shrink-0">
+        <span className="font-display text-base sm:text-lg font-bold tracking-tight text-pink-200 whitespace-nowrap shrink-0">
+          Kim Chi Tiến Lên
         </span>
 
-        <nav className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm text-stone-300">
+        <nav className="flex items-center gap-2 sm:gap-5 text-xs sm:text-sm text-pink-100/85">
           <button
             type="button"
             onClick={() => setRulesOpen(true)}
-            className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[36px]"
+            aria-label="Luật chơi"
+            className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[38px] px-1.5"
           >
             <BookOpen className="w-4 h-4" />
             <span className="hidden sm:inline">Luật chơi</span>
@@ -1435,12 +1429,12 @@ export default function App() {
             type="button"
             onClick={() => setSoundEnabled((s) => !s)}
             aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-            className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[36px]"
+            className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[38px] px-1.5"
           >
             {soundEnabled ? (
               <Volume2 className="w-4 h-4" />
             ) : (
-              <VolumeX className="w-4 h-4 text-stone-500" />
+              <VolumeX className="w-4 h-4 text-pink-300/40" />
             )}
             <span className="hidden sm:inline">
               {soundEnabled ? 'Âm thanh' : 'Tắt tiếng'}
@@ -1449,7 +1443,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => startRound(false)}
-            className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[36px]"
+            className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 min-h-[38px] px-1.5"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Chia lại</span>
@@ -1459,27 +1453,67 @@ export default function App() {
         <button
           type="button"
           onClick={() => setGameState('TITLE_MENU')}
-          className="px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-emerald-700/80 text-stone-200 hover:bg-emerald-900/60 transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+          className="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl border border-pink-400/35 text-pink-100 hover:bg-pink-900/50 transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
         >
           Về sảnh
         </button>
       </header>
 
       {/* Quiet Unboxed Table Metadata */}
-      <div className="relative z-10 flex items-center justify-center gap-2 pt-2 px-4 text-xs text-stone-300/85 shrink-0">
+      <div className="relative z-10 flex items-center justify-center gap-2 pt-1.5 px-4 text-[11px] sm:text-xs text-pink-200/80 shrink-0">
         <span>{mode === 'MIEN_NAM' ? 'Miền Nam Chuẩn' : 'Đếm Lá'}</span>
         <span aria-hidden="true">·</span>
         <span className="font-mono tabular-nums">Ván {roundNumber}</span>
         <span aria-hidden="true">·</span>
         <span className="font-mono tabular-nums">
-          Cược {bet.toLocaleString('vi-VN')} xu
+          Cược {formatVND(bet)}
         </span>
       </div>
 
       {/* Main Felt Arena */}
-      <main className="relative z-10 flex-1 flex flex-col justify-between px-3 sm:px-6 pb-3 sm:pb-5 min-h-0">
-        {/* Top Opponent (Tuấn Kiệt) */}
-        <div className="flex justify-center pt-1 sm:pt-2 shrink-0">
+      <main className="relative z-10 flex-1 flex flex-col justify-between px-2.5 sm:px-6 pb-safe min-h-0">
+        {/* Mobile (< md): Top 3-column Opponent Strip */}
+        <div className="grid grid-cols-3 gap-1.5 pt-1.5 md:hidden shrink-0">
+          <OpponentSeat
+            player={PLAYERS[1]}
+            xu={playerXu[1]}
+            cardCount={hands[1]?.length ?? 0}
+            isActiveTurn={gameState === 'PLAYING' && currentTurn === 1}
+            hasPassed={passedPlayers.has(1)}
+            finishRank={
+              finishOrder.indexOf(1) !== -1 ? finishOrder.indexOf(1) + 1 : null
+            }
+            lastActionText={lastActions[1]}
+            orientation="mobile-strip"
+          />
+          <OpponentSeat
+            player={PLAYERS[2]}
+            xu={playerXu[2]}
+            cardCount={hands[2]?.length ?? 0}
+            isActiveTurn={gameState === 'PLAYING' && currentTurn === 2}
+            hasPassed={passedPlayers.has(2)}
+            finishRank={
+              finishOrder.indexOf(2) !== -1 ? finishOrder.indexOf(2) + 1 : null
+            }
+            lastActionText={lastActions[2]}
+            orientation="mobile-strip"
+          />
+          <OpponentSeat
+            player={PLAYERS[3]}
+            xu={playerXu[3]}
+            cardCount={hands[3]?.length ?? 0}
+            isActiveTurn={gameState === 'PLAYING' && currentTurn === 3}
+            hasPassed={passedPlayers.has(3)}
+            finishRank={
+              finishOrder.indexOf(3) !== -1 ? finishOrder.indexOf(3) + 1 : null
+            }
+            lastActionText={lastActions[3]}
+            orientation="mobile-strip"
+          />
+        </div>
+
+        {/* Desktop (md+): Top Opponent (Tuấn Kiệt) */}
+        <div className="hidden md:flex justify-center pt-2 shrink-0">
           <OpponentSeat
             player={PLAYERS[2]}
             xu={playerXu[2]}
@@ -1494,10 +1528,9 @@ export default function App() {
           />
         </div>
 
-        {/* Middle Row: West Opponent | Center Battle Zone | East Opponent */}
+        {/* Middle Row: Battle Zone (+ West/East on md+) */}
         <div className="flex-1 grid grid-cols-12 items-center gap-2 min-h-0 my-1">
-          {/* West: Minh Anh */}
-          <div className="col-span-3 sm:col-span-2 flex justify-start">
+          <div className="hidden md:flex md:col-span-2 justify-start">
             <OpponentSeat
               player={PLAYERS[1]}
               xu={playerXu[1]}
@@ -1515,30 +1548,27 @@ export default function App() {
           </div>
 
           {/* Center Battle Zone */}
-          <div className="col-span-6 sm:col-span-8 flex flex-col items-center justify-center relative min-h-[150px] sm:min-h-[200px]">
-            {/* Callout Banner (Chặt / 3♠ / Hết bài) */}
+          <div className="col-span-12 md:col-span-8 flex flex-col items-center justify-center relative min-h-[120px] sm:min-h-[180px]">
             {calloutText && (
-              <div className="animate-callout-pop absolute -top-2 sm:top-0 z-30 px-4 py-1.5 rounded-lg bg-amber-400 text-stone-950 font-semibold text-xs sm:text-sm shadow-xl whitespace-nowrap">
+              <div className="animate-callout-pop absolute -top-1 sm:top-0 z-30 px-3.5 py-1.5 rounded-xl bg-pink-500 text-white font-semibold text-xs sm:text-sm shadow-xl whitespace-nowrap max-w-[92vw] truncate">
                 {calloutText}
               </div>
             )}
 
-            {/* Faded Previous Play */}
             {previousPlay && lastPlay && (
-              <div className="flex items-center -space-x-8 opacity-35 scale-75 -mb-10 pointer-events-none">
+              <div className="flex items-center -space-x-6 sm:-space-x-8 opacity-35 scale-75 -mb-9 pointer-events-none">
                 {previousPlay.combo.cards.map((c) => (
                   <PlayingCard key={`prev-${c.id}`} card={c} size="md" />
                 ))}
               </div>
             )}
 
-            {/* Current Active Combo */}
             {lastPlay ? (
               <div
                 key={lastPlay.combo.cards.map((c) => c.id).join('-')}
-                className="animate-card-enter flex flex-col items-center gap-2 z-10"
+                className="animate-card-enter flex flex-col items-center gap-1.5 sm:gap-2 z-10"
               >
-                <div className="flex items-center justify-center -space-x-6 sm:-space-x-7">
+                <div className="flex items-center justify-center -space-x-5 sm:-space-x-7">
                   {lastPlay.combo.cards.map((card, i) => (
                     <PlayingCard
                       key={card.id}
@@ -1550,16 +1580,16 @@ export default function App() {
                     />
                   ))}
                 </div>
-                <div className="text-xs text-stone-200/90 bg-[#071811]/80 px-3 py-1 rounded-md border border-emerald-800/50">
-                  <span className="font-semibold text-amber-200">
+                <div className="text-xs text-pink-100 bg-[#1d0714]/85 px-3 py-1 rounded-lg border border-pink-400/25">
+                  <span className="font-semibold text-pink-300">
                     {PLAYERS[lastPlay.playerId].name}
                   </span>{' '}
                   · {lastPlay.combo.label}
                 </div>
               </div>
             ) : (
-              <div className="text-center px-4 py-6 rounded-2xl border border-dashed border-emerald-700/45 bg-[#071a12]/35">
-                <p className="text-xs sm:text-sm text-emerald-100/75 font-medium">
+              <div className="text-center px-4 py-5 rounded-2xl border border-dashed border-pink-400/30 bg-[#1d0714]/40">
+                <p className="text-xs sm:text-sm text-pink-100/80 font-medium">
                   {currentTurn === 0
                     ? 'Vòng mới — Hãy đánh bộ bài bất kỳ'
                     : `Vòng mới — ${PLAYERS[currentTurn].name} đang đi bài`}
@@ -1568,8 +1598,7 @@ export default function App() {
             )}
           </div>
 
-          {/* East: Chú Bảy */}
-          <div className="col-span-3 sm:col-span-2 flex justify-end">
+          <div className="hidden md:flex md:col-span-2 justify-end">
             <OpponentSeat
               player={PLAYERS[3]}
               xu={playerXu[3]}
@@ -1587,17 +1616,15 @@ export default function App() {
           </div>
         </div>
 
-        {/* Bottom Player Zone */}
-        <section className="flex flex-col items-center gap-2.5 sm:gap-3 shrink-0">
-          {/* Player Info + Action Controls */}
-          <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#081c14]/90 border border-emerald-800/70">
-            {/* Left: Player identity & turn state */}
-            <div className="flex items-center gap-3">
+        {/* Bottom Player Thumb Zone */}
+        <section className="flex flex-col items-center gap-2 shrink-0">
+          <div className="w-full max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#26091a]/92 border border-pink-400/25">
+            <div className="flex items-center justify-between sm:justify-start gap-3">
               <div
-                className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${
+                className={`px-3 py-1 rounded-xl border text-xs sm:text-sm font-semibold transition-colors ${
                   isHumanTurn
-                    ? 'bg-amber-400 text-stone-950 border-amber-300'
-                    : 'bg-[#0c261c] text-stone-200 border-emerald-800/70'
+                    ? 'bg-pink-500 text-white border-pink-300'
+                    : 'bg-[#360e26] text-pink-100 border-pink-400/25'
                 }`}
               >
                 {humanFinishRank
@@ -1609,47 +1636,46 @@ export default function App() {
                       : 'Bạn · Đang chờ'}
               </div>
               <div className="text-xs sm:text-sm">
-                <span className="font-mono tabular-nums font-semibold text-amber-300">
-                  {playerXu[0].toLocaleString('vi-VN')} xu
+                <span className="font-mono tabular-nums font-semibold text-pink-300">
+                  {formatVND(playerXu[0])}
                 </span>
-                <span className="text-stone-400 mx-1.5">·</span>
-                <span className="font-mono tabular-nums text-stone-300">
+                <span className="text-pink-200/40 mx-1.5">·</span>
+                <span className="font-mono tabular-nums text-pink-100/80">
                   {humanHand.length} lá
                 </span>
               </div>
             </div>
 
-            {/* Right: Gameplay Buttons */}
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            {/* Action Buttons (Mobile grid, Desktop flex) */}
+            <div className="grid grid-cols-4 sm:flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={handleSortHand}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#0e2a1f] text-stone-200 hover:bg-emerald-800/70 border border-emerald-800/70 transition-colors whitespace-nowrap min-h-[40px]"
+                className="inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#360e26] text-pink-100 hover:bg-pink-900/70 border border-pink-400/25 transition-colors whitespace-nowrap min-h-[44px]"
               >
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                <span>{smartSortMode ? 'Xếp theo số' : 'Xếp bộ'}</span>
+                <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                <span>{smartSortMode ? 'Theo số' : 'Xếp bộ'}</span>
               </button>
 
-              {selectedIds.size > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedIds(new Set());
-                    setHintedIds(new Set());
-                  }}
-                  className="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#0e2a1f] text-stone-300 hover:text-white border border-emerald-800/70 transition-colors whitespace-nowrap min-h-[40px]"
-                >
-                  Bỏ chọn
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIds(new Set());
+                  setHintedIds(new Set());
+                }}
+                disabled={selectedIds.size === 0}
+                className="inline-flex items-center justify-center px-2 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#360e26] text-pink-100 hover:bg-pink-900/70 border border-pink-400/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[44px]"
+              >
+                Bỏ chọn
+              </button>
 
               <button
                 type="button"
                 onClick={handleHint}
                 disabled={!isHumanTurn}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#0e2a1f] text-emerald-200 hover:bg-emerald-800/70 border border-emerald-700/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[40px]"
+                className="inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#360e26] text-pink-200 hover:bg-pink-900/70 border border-pink-400/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[44px]"
               >
-                <Lightbulb className="w-3.5 h-3.5" />
+                <Lightbulb className="w-3.5 h-3.5 shrink-0" />
                 <span>Gợi ý</span>
               </button>
 
@@ -1657,9 +1683,9 @@ export default function App() {
                 type="button"
                 onClick={handleHumanPass}
                 disabled={!canHumanPass}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-stone-800 text-stone-200 hover:bg-stone-700 border border-stone-600/70 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[40px]"
+                className="inline-flex items-center justify-center gap-1 px-2 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#3d172c] text-pink-100 hover:bg-[#521e3b] border border-pink-400/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[44px]"
               >
-                <SkipForward className="w-3.5 h-3.5" />
+                <SkipForward className="w-3.5 h-3.5 shrink-0" />
                 <span>Bỏ lượt</span>
               </button>
 
@@ -1667,9 +1693,9 @@ export default function App() {
                 type="button"
                 onClick={handleHumanPlay}
                 disabled={!validationState.valid}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-amber-400 text-stone-950 hover:bg-amber-300 disabled:bg-stone-700 disabled:text-stone-400 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[40px]"
+                className="col-span-4 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-pink-500 text-white hover:bg-pink-400 disabled:bg-[#3d1b2f] disabled:text-pink-200/45 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[46px] sm:min-h-[44px]"
               >
-                <span>
+                <span className="truncate max-w-[240px]">
                   {validationState.valid
                     ? validationState.reason
                     : selectedCards.length > 0
@@ -1680,10 +1706,10 @@ export default function App() {
             </div>
           </div>
 
-          {/* Player Card Hand */}
-          <div className="w-full flex justify-center pt-5 pb-1 overflow-x-auto">
+          {/* Mobile-Friendly 2-Row Wrap Hand (< sm) / Single Sweeping Fan (sm+) */}
+          <div className="w-full flex justify-center pt-2 pb-1">
             {humanHand.length > 0 ? (
-              <div className="flex items-end justify-center -space-x-5 sm:-space-x-6 md:-space-x-5 px-4">
+              <div className="flex flex-wrap sm:flex-nowrap items-end justify-center gap-y-1.5 -space-x-2.5 sm:-space-x-6 md:-space-x-5 px-2 max-w-full">
                 {humanHand.map((card) => (
                   <PlayingCard
                     key={card.id}
@@ -1697,7 +1723,7 @@ export default function App() {
                 ))}
               </div>
             ) : (
-              <div className="h-[104px] flex items-center text-sm text-emerald-200/80">
+              <div className="h-[88px] flex items-center text-sm text-pink-200/80 text-center px-4">
                 Bạn đã đánh hết bài — Đang chờ các người chơi còn lại kết thúc ván.
               </div>
             )}

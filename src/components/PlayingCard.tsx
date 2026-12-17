@@ -18,9 +18,9 @@ interface PlayingCardProps {
 }
 
 const SIZE_CLASSES = {
-  sm: 'w-11 h-16 rounded-md text-xs',
-  md: 'w-14 h-20 sm:w-16 sm:h-[92px] rounded-lg text-sm',
-  lg: 'w-[58px] h-[84px] sm:w-[70px] sm:h-[102px] md:w-[78px] md:h-[112px] rounded-xl text-base',
+  sm: 'w-10 h-14 rounded-md text-xs',
+  md: 'w-12 h-[70px] sm:w-16 sm:h-[92px] rounded-lg text-xs sm:text-sm',
+  lg: 'w-[54px] h-[78px] sm:w-[70px] sm:h-[102px] md:w-[78px] md:h-[112px] rounded-xl text-base',
 };
 
 export const PlayingCard: React.FC<PlayingCardProps> = ({
@@ -39,17 +39,17 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   const isTwo = card.rank === 12;
   const isFace = card.rank >= 8 && card.rank <= 11;
 
-  const colorClass = red ? 'text-[#DC2626]' : 'text-[#18181B]';
+  const colorClass = red ? 'text-[#E11D48]' : 'text-[#18181B]';
 
   const interactiveClasses = interactive
-    ? 'cursor-pointer select-none transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
+    ? 'cursor-pointer select-none transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] sm:hover:-translate-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 active:scale-95'
     : 'select-none';
 
   const selectedClasses = selected
-    ? '-translate-y-5 sm:-translate-y-6 ring-2 ring-amber-400 shadow-[0_12px_24px_rgba(0,0,0,0.45)]'
+    ? '-translate-y-3.5 sm:-translate-y-6 ring-2 ring-pink-400 shadow-[0_10px_24px_rgba(236,72,153,0.45)] z-20'
     : hinted
-      ? '-translate-y-2 ring-2 ring-emerald-400 shadow-[0_8px_18px_rgba(16,185,129,0.35)]'
-      : 'shadow-[0_4px_12px_rgba(0,0,0,0.32)]';
+      ? '-translate-y-2 ring-2 ring-rose-300 shadow-[0_8px_18px_rgba(251,113,133,0.4)]'
+      : 'shadow-[0_4px_12px_rgba(0,0,0,0.35)]';
 
   const Tag = interactive ? 'button' : 'div';
 
@@ -60,7 +60,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       aria-pressed={interactive ? selected : undefined}
       aria-label={`${rankLabel} ${suitSymbol}`}
       style={style}
-      className={`relative bg-[#FFFDF9] border border-stone-300/90 flex flex-col justify-between p-1.5 sm:p-2 ${SIZE_CLASSES[size]} ${colorClass} ${interactiveClasses} ${selectedClasses} ${className}`}
+      className={`relative bg-[#FFFDF9] border border-pink-200/90 flex flex-col justify-between p-1.5 sm:p-2 ${SIZE_CLASSES[size]} ${colorClass} ${interactiveClasses} ${selectedClasses} ${className}`}
     >
       {/* Top-left rank & suit */}
       <div className="flex flex-col items-center leading-none w-fit">
@@ -80,7 +80,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
             size === 'sm'
               ? 'text-[10px]'
               : size === 'md'
-                ? 'text-xs'
+                ? 'text-[11px] sm:text-xs'
                 : 'text-xs sm:text-sm'
           }`}
         >
@@ -91,19 +91,17 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       {/* Center emblem */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         {isTwo ? (
-          <div className="flex flex-col items-center">
-            <span
-              className={`${
-                size === 'sm'
-                  ? 'text-lg'
-                  : size === 'md'
-                    ? 'text-2xl'
-                    : 'text-2xl sm:text-3xl'
-              } leading-none`}
-            >
-              {suitSymbol}
-            </span>
-          </div>
+          <span
+            className={`${
+              size === 'sm'
+                ? 'text-lg'
+                : size === 'md'
+                  ? 'text-xl sm:text-2xl'
+                  : 'text-2xl sm:text-3xl'
+            } leading-none`}
+          >
+            {suitSymbol}
+          </span>
         ) : isFace ? (
           <div className="flex flex-col items-center">
             <span
@@ -111,7 +109,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
                 size === 'sm'
                   ? 'text-base'
                   : size === 'md'
-                    ? 'text-xl'
+                    ? 'text-lg sm:text-xl'
                     : 'text-xl sm:text-2xl'
               }`}
             >
@@ -131,7 +129,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
               size === 'sm'
                 ? 'text-lg'
                 : size === 'md'
-                  ? 'text-2xl'
+                  ? 'text-xl sm:text-2xl'
                   : 'text-2xl sm:text-3xl'
             }`}
           >
@@ -140,7 +138,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         )}
       </div>
 
-      {/* Bottom-right inverted rank & suit (hidden on sm to avoid crowding) */}
+      {/* Bottom-right inverted rank & suit */}
       {size !== 'sm' && (
         <div className="flex flex-col items-center leading-none w-fit self-end rotate-180">
           <span
@@ -150,7 +148,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
           >
             {rankLabel}
           </span>
-          <span className="text-xs sm:text-sm">{suitSymbol}</span>
+          <span className="text-[11px] sm:text-sm">{suitSymbol}</span>
         </div>
       )}
     </Tag>
@@ -168,17 +166,17 @@ export const CardBack: React.FC<CardBackProps> = ({
 }) => {
   const dims =
     size === 'xs'
-      ? 'w-7 h-10 rounded'
+      ? 'w-6 h-9 rounded'
       : size === 'sm'
-        ? 'w-10 h-14 rounded-md'
+        ? 'w-9 h-13 rounded-md'
         : 'w-14 h-20 rounded-lg';
 
   return (
     <div
-      className={`${dims} bg-[#7f1d1d] border border-amber-200/70 shadow-md p-0.5 flex items-center justify-center ${className}`}
+      className={`${dims} bg-[#831843] border border-pink-200/75 shadow-md p-0.5 flex items-center justify-center ${className}`}
       aria-hidden="true"
     >
-      <div className="w-full h-full rounded-[3px] border border-amber-300/40 bg-[radial-gradient(circle_at_center,_rgba(251,191,36,0.22)_1px,_transparent_1px)] bg-[length:6px_6px]" />
+      <div className="w-full h-full rounded-[3px] border border-pink-300/40 bg-[radial-gradient(circle_at_center,_rgba(249,168,212,0.28)_1px,_transparent_1px)] bg-[length:6px_6px]" />
     </div>
   );
 };

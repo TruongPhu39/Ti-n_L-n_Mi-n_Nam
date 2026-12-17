@@ -17,6 +17,7 @@ import type {
 import {
   analyzeCombo,
   canBeat,
+  formatVND,
   sortCardsByValue,
   sortCardsSmart,
 } from '../game/tienLenEngine';
@@ -68,7 +69,6 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
   const [hintedIds, setHintedIds] = useState<Set<string>>(new Set());
   const [hintIndex, setHintIndex] = useState(0);
   const [smartSortMode, setSmartSortMode] = useState(false);
-  const [feltFailed, setFeltFailed] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatText, setChatText] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -80,14 +80,12 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
     roomState.currentTurn === roomState.mySeatIndex;
   const canPass = isMyTurn && roomState.lastPlay !== null;
 
-  // Sort displayed hand according to player preference
   const displayedHand = useMemo(() => {
     return smartSortMode
       ? sortCardsSmart(roomState.myHand)
       : sortCardsByValue(roomState.myHand);
   }, [roomState.myHand, smartSortMode]);
 
-  // Prune selectedIds if cards were played
   useEffect(() => {
     const handIds = new Set(roomState.myHand.map((c) => c.id));
     setSelectedIds((prev) => {
@@ -196,7 +194,6 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
     onPlayCards(selectedCards.map((c) => c.id));
   }, [onPlayCards, selectedCards, validationState.valid]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     if (roomState.phase !== 'PLAYING') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -230,18 +227,17 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
     validationState.valid,
   ]);
 
-  // Relative seats: West (+1), North (+2), East (+3)
   const westSeat = roomState.seats[(roomState.mySeatIndex + 1) % 4];
   const northSeat = roomState.seats[(roomState.mySeatIndex + 2) % 4];
   const eastSeat = roomState.seats[(roomState.mySeatIndex + 3) % 4];
 
   const renderSeat = (
     seat: typeof westSeat,
-    orientation: 'west' | 'north' | 'east'
+    orientation: 'west' | 'north' | 'east' | 'mobile-strip'
   ) => {
     if (!seat.occupied) {
       return (
-        <div className="px-3 py-2 rounded-xl border border-dashed border-emerald-900/60 bg-[#071811]/40 text-xs text-stone-500">
+        <div className="px-2.5 py-2 rounded-2xl border border-dashed border-pink-400/25 bg-[#1d0714]/40 text-[11px] text-pink-200/45 text-center">
           Ghế trống
         </div>
       );
@@ -312,40 +308,27 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
   const myBubble = seatBubbles[roomState.mySeatIndex]?.text ?? null;
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-[#06150f] text-stone-100 flex flex-col select-none">
-      {/* Felt Table Background */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        {!feltFailed ? (
-          <img
-            src="/src/assets/images/tien_len_felt_table_1797393936647.jpg"
-            alt=""
-            referrerPolicy="no-referrer"
-            onError={() => setFeltFailed(true)}
-            className="w-full h-full object-cover opacity-70"
-          />
-        ) : null}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(16,74,48,0.35)_0%,_rgba(4,16,11,0.88)_100%)]" />
-      </div>
-
-      {/* Top Bar Contract (3 zones) */}
-      <header className="relative z-20 flex items-center justify-between gap-8 px-4 sm:px-8 py-3 border-b border-emerald-900/70 bg-[#071811]/85 backdrop-blur-sm shrink-0">
-        <span className="font-display text-lg font-bold tracking-tight text-amber-200 whitespace-nowrap shrink-0">
-          Tiến Lên Quán
+    <div className="relative h-[100dvh] w-full overflow-hidden velvet-pink-table text-pink-50 flex flex-col select-none">
+      {/* Compact Mobile-First Top Bar */}
+      <header className="relative z-20 flex items-center justify-between gap-3 px-3 sm:px-6 py-2.5 border-b border-pink-400/20 bg-[#220817]/90 backdrop-blur-md shrink-0">
+        <span className="font-display text-base sm:text-lg font-bold tracking-tight text-pink-200 whitespace-nowrap shrink-0">
+          Kim Chi Tiến Lên
         </span>
 
-        <nav className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm text-stone-300">
+        <nav className="flex items-center gap-2 sm:gap-5 text-xs sm:text-sm text-pink-100/85">
           <button
             type="button"
             onClick={copyRoomCode}
-            className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[36px] font-mono"
+            className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 min-h-[38px] font-mono px-1.5"
           >
             <Copy className="w-3.5 h-3.5" />
-            <span>{copiedCode ? 'Đã chép' : `Phòng ${roomState.roomCode}`}</span>
+            <span>{copiedCode ? 'Đã chép' : roomState.roomCode}</span>
           </button>
           <button
             type="button"
             onClick={onOpenRules}
-            className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[36px]"
+            aria-label="Luật chơi"
+            className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[38px] px-1.5"
           >
             <BookOpen className="w-4 h-4" />
             <span className="hidden sm:inline">Luật chơi</span>
@@ -354,65 +337,67 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
             type="button"
             onClick={onToggleSound}
             aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-            className="hover:text-amber-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[36px]"
+            className="hover:text-pink-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 min-h-[38px] px-1.5"
           >
             {soundEnabled ? (
               <Volume2 className="w-4 h-4" />
             ) : (
-              <VolumeX className="w-4 h-4 text-stone-500" />
+              <VolumeX className="w-4 h-4 text-pink-300/40" />
             )}
-            <span className="hidden sm:inline">
-              {soundEnabled ? 'Âm thanh' : 'Tắt tiếng'}
-            </span>
           </button>
         </nav>
 
         <button
           type="button"
           onClick={onLeaveRoom}
-          className="px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-emerald-700/80 text-stone-200 hover:bg-emerald-900/60 transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+          className="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl border border-pink-400/35 text-pink-100 hover:bg-pink-900/50 transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
         >
           Rời phòng
         </button>
       </header>
 
       {/* Quiet Table Metadata */}
-      <div className="relative z-10 flex items-center justify-center gap-2 pt-2 px-4 text-xs text-stone-300/85 shrink-0">
+      <div className="relative z-10 flex items-center justify-center gap-2 pt-1.5 px-4 text-[11px] sm:text-xs text-pink-200/80 shrink-0">
         <span>{roomState.mode === 'MIEN_NAM' ? 'Miền Nam Chuẩn' : 'Đếm Lá'}</span>
         <span aria-hidden="true">·</span>
         <span className="font-mono tabular-nums">Ván {roomState.roundNumber}</span>
         <span aria-hidden="true">·</span>
         <span className="font-mono tabular-nums">
-          Cược {roomState.bet.toLocaleString('vi-VN')} xu
+          Cược {formatVND(roomState.bet)}
         </span>
         {!connected && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="text-amber-300">Đang kết nối lại...</span>
+            <span className="text-pink-300">Đang kết nối lại...</span>
           </>
         )}
       </div>
 
-      {/* Main Felt Arena */}
-      <main className="relative z-10 flex-1 flex flex-col justify-between px-3 sm:px-6 pb-3 sm:pb-5 min-h-0">
-        {/* Top Seat */}
-        <div className="flex justify-center pt-1 sm:pt-2 shrink-0">
+      {/* Main Arena */}
+      <main className="relative z-10 flex-1 flex flex-col justify-between px-2.5 sm:px-6 pb-safe min-h-0">
+        {/* Mobile (< md): Top 3-column Opponent Strip */}
+        <div className="grid grid-cols-3 gap-1.5 pt-1.5 md:hidden shrink-0">
+          {renderSeat(westSeat, 'mobile-strip')}
+          {renderSeat(northSeat, 'mobile-strip')}
+          {renderSeat(eastSeat, 'mobile-strip')}
+        </div>
+
+        {/* Desktop (md+): Top Seat */}
+        <div className="hidden md:flex justify-center pt-2 shrink-0">
           {renderSeat(northSeat, 'north')}
         </div>
 
-        {/* Middle Row */}
+        {/* Middle Row: Battle Zone (+ West/East on md+) */}
         <div className="flex-1 grid grid-cols-12 items-center gap-2 min-h-0 my-1">
-          <div className="col-span-3 sm:col-span-2 flex justify-start">
+          <div className="hidden md:flex md:col-span-2 justify-start">
             {renderSeat(westSeat, 'west')}
           </div>
 
-          <div className="col-span-6 sm:col-span-8 flex flex-col items-center justify-center relative min-h-[150px] sm:min-h-[200px]">
+          <div className="col-span-12 md:col-span-8 flex flex-col items-center justify-center relative min-h-[120px] sm:min-h-[180px]">
             {(callout || error) && (
               <div
-                className={`animate-callout-pop absolute -top-2 sm:top-0 z-30 px-4 py-1.5 rounded-lg font-semibold text-xs sm:text-sm shadow-xl whitespace-nowrap ${
-                  error
-                    ? 'bg-rose-500 text-white'
-                    : 'bg-amber-400 text-stone-950'
+                className={`animate-callout-pop absolute -top-1 sm:top-0 z-30 px-3.5 py-1.5 rounded-xl font-semibold text-xs sm:text-sm shadow-xl whitespace-nowrap max-w-[92vw] truncate ${
+                  error ? 'bg-rose-600 text-white' : 'bg-pink-500 text-white'
                 }`}
               >
                 {error || callout}
@@ -420,7 +405,7 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
             )}
 
             {roomState.previousPlay && roomState.lastPlay && (
-              <div className="flex items-center -space-x-8 opacity-35 scale-75 -mb-10 pointer-events-none">
+              <div className="flex items-center -space-x-6 sm:-space-x-8 opacity-35 scale-75 -mb-9 pointer-events-none">
                 {roomState.previousPlay.combo.cards.map((c) => (
                   <PlayingCard key={`prev-${c.id}`} card={c} size="md" />
                 ))}
@@ -430,9 +415,9 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
             {roomState.lastPlay ? (
               <div
                 key={roomState.lastPlay.combo.cards.map((c) => c.id).join('-')}
-                className="animate-card-enter flex flex-col items-center gap-2 z-10"
+                className="animate-card-enter flex flex-col items-center gap-1.5 sm:gap-2 z-10"
               >
-                <div className="flex items-center justify-center -space-x-6 sm:-space-x-7">
+                <div className="flex items-center justify-center -space-x-5 sm:-space-x-7">
                   {roomState.lastPlay.combo.cards.map((card, i) => (
                     <PlayingCard
                       key={card.id}
@@ -444,16 +429,16 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                     />
                   ))}
                 </div>
-                <div className="text-xs text-stone-200/90 bg-[#071811]/80 px-3 py-1 rounded-md border border-emerald-800/50">
-                  <span className="font-semibold text-amber-200">
+                <div className="text-xs text-pink-100 bg-[#1d0714]/85 px-3 py-1 rounded-lg border border-pink-400/25">
+                  <span className="font-semibold text-pink-300">
                     {roomState.seats[roomState.lastPlay.seatIndex]?.name}
                   </span>{' '}
                   · {roomState.lastPlay.combo.label}
                 </div>
               </div>
             ) : (
-              <div className="text-center px-4 py-6 rounded-2xl border border-dashed border-emerald-700/45 bg-[#071a12]/35">
-                <p className="text-xs sm:text-sm text-emerald-100/75 font-medium">
+              <div className="text-center px-4 py-5 rounded-2xl border border-dashed border-pink-400/30 bg-[#1d0714]/40">
+                <p className="text-xs sm:text-sm text-pink-100/80 font-medium">
                   {isMyTurn
                     ? 'Vòng mới — Hãy đánh bộ bài bất kỳ'
                     : `Vòng mới — ${roomState.seats[roomState.currentTurn]?.name ?? ''} đang đi bài`}
@@ -462,22 +447,22 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
             )}
           </div>
 
-          <div className="col-span-3 sm:col-span-2 flex justify-end">
+          <div className="hidden md:flex md:col-span-2 justify-end">
             {renderSeat(eastSeat, 'east')}
           </div>
         </div>
 
-        {/* Bottom Player Zone */}
-        <section className="relative flex flex-col items-center gap-2.5 sm:gap-3 shrink-0">
+        {/* Bottom Player Thumb Zone */}
+        <section className="relative flex flex-col items-center gap-2 shrink-0">
           {myBubble && (
-            <div className="animate-callout-pop -mt-8 px-3 py-1 rounded-lg bg-stone-100 text-stone-900 text-xs font-medium shadow-lg">
+            <div className="animate-callout-pop -mt-7 px-3 py-1 rounded-xl bg-pink-50 text-[#260618] text-xs font-medium shadow-lg">
               {mySeat.name}: {myBubble}
             </div>
           )}
 
           {/* Quick Chat Drawer */}
           {chatOpen && (
-            <div className="w-full max-w-2xl rounded-xl bg-[#081c14]/95 border border-emerald-700/70 p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-xl">
+            <div className="w-full max-w-2xl rounded-2xl bg-[#2a0a1d]/95 border border-pink-400/30 p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-xl">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {QUICK_REACTIONS.map((txt) => (
                   <button
@@ -487,7 +472,7 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                       onSendChat(txt);
                       setChatOpen(false);
                     }}
-                    className="px-2.5 py-1.5 rounded-md bg-[#0e2a1f] hover:bg-emerald-800 text-xs text-stone-200 border border-emerald-800/70 whitespace-nowrap"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#3c102a] hover:bg-pink-500 text-xs text-pink-100 hover:text-white border border-pink-400/25 whitespace-nowrap min-h-[36px]"
                   >
                     {txt}
                   </button>
@@ -503,12 +488,12 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                   onChange={(e) => setChatText(e.target.value)}
                   maxLength={100}
                   placeholder="Nhắn nhanh..."
-                  className="flex-1 px-2.5 py-1.5 rounded-md bg-[#06140e] border border-emerald-800/80 text-xs text-stone-100 focus:outline-none focus:border-amber-400"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#1a0612] border border-pink-400/30 text-xs text-pink-50 focus:outline-none focus:border-pink-400 min-h-[38px]"
                 />
                 <button
                   type="submit"
                   aria-label="Gửi"
-                  className="p-1.5 rounded-md bg-amber-400 text-stone-950 hover:bg-amber-300"
+                  className="p-2 rounded-lg bg-pink-500 text-white hover:bg-pink-400 min-w-[38px] min-h-[38px] flex items-center justify-center"
                 >
                   <Send className="w-3.5 h-3.5" />
                 </button>
@@ -516,14 +501,14 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
             </div>
           )}
 
-          {/* Player Info + Controls */}
-          <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#081c14]/90 border border-emerald-800/70">
-            <div className="flex items-center gap-3">
+          {/* Player Info + Thumb Action Bar */}
+          <div className="w-full max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#26091a]/92 border border-pink-400/25">
+            <div className="flex items-center justify-between sm:justify-start gap-3">
               <div
-                className={`px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold transition-colors ${
+                className={`px-3 py-1 rounded-xl border text-xs sm:text-sm font-semibold transition-colors ${
                   isMyTurn
-                    ? 'bg-amber-400 text-stone-950 border-amber-300'
-                    : 'bg-[#0c261c] text-stone-200 border-emerald-800/70'
+                    ? 'bg-pink-500 text-white border-pink-300'
+                    : 'bg-[#360e26] text-pink-100 border-pink-400/25'
                 }`}
               >
                 {mySeat.finishRank
@@ -531,28 +516,29 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                   : isMyTurn
                     ? 'Đến lượt bạn'
                     : mySeat.hasPassed
-                      ? `${mySeat.name} · Bỏ lượt`
-                      : `${mySeat.name} · Đang chờ`}
+                      ? 'Bỏ lượt'
+                      : 'Đang chờ'}
               </div>
               <div className="text-xs sm:text-sm">
-                <span className="font-mono tabular-nums font-semibold text-amber-300">
-                  {mySeat.xu.toLocaleString('vi-VN')} xu
+                <span className="font-mono tabular-nums font-semibold text-pink-300">
+                  {formatVND(mySeat.xu)}
                 </span>
-                <span className="text-stone-400 mx-1.5">·</span>
-                <span className="font-mono tabular-nums text-stone-300">
+                <span className="text-pink-200/40 mx-1.5">·</span>
+                <span className="font-mono tabular-nums text-pink-100/80">
                   {displayedHand.length} lá
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            {/* Action Buttons (Mobile grid, Desktop flex) */}
+            <div className="grid grid-cols-4 sm:flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setChatOpen((o) => !o)}
                 aria-label="Nhắn tin bàn"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#0e2a1f] text-stone-200 hover:bg-emerald-800/70 border border-emerald-800/70 transition-colors whitespace-nowrap min-h-[40px]"
+                className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#360e26] text-pink-100 hover:bg-pink-900/70 border border-pink-400/25 transition-colors whitespace-nowrap min-h-[44px]"
               >
-                <MessageSquare className="w-3.5 h-3.5" />
+                <MessageSquare className="w-4 h-4" />
                 <span className="hidden sm:inline">Nhắn</span>
               </button>
 
@@ -562,32 +548,19 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                   soundFX.playSelect();
                   setSmartSortMode((m) => !m);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#0e2a1f] text-stone-200 hover:bg-emerald-800/70 border border-emerald-800/70 transition-colors whitespace-nowrap min-h-[40px]"
+                className="inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#360e26] text-pink-100 hover:bg-pink-900/70 border border-pink-400/25 transition-colors whitespace-nowrap min-h-[44px]"
               >
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                <span>{smartSortMode ? 'Xếp theo số' : 'Xếp bộ'}</span>
+                <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                <span>{smartSortMode ? 'Theo số' : 'Xếp bộ'}</span>
               </button>
-
-              {selectedIds.size > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedIds(new Set());
-                    setHintedIds(new Set());
-                  }}
-                  className="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#0e2a1f] text-stone-300 hover:text-white border border-emerald-800/70 transition-colors whitespace-nowrap min-h-[40px]"
-                >
-                  Bỏ chọn
-                </button>
-              )}
 
               <button
                 type="button"
                 onClick={handleHint}
                 disabled={!isMyTurn}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#0e2a1f] text-emerald-200 hover:bg-emerald-800/70 border border-emerald-700/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[40px]"
+                className="inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#360e26] text-pink-200 hover:bg-pink-900/70 border border-pink-400/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[44px]"
               >
-                <Lightbulb className="w-3.5 h-3.5" />
+                <Lightbulb className="w-3.5 h-3.5 shrink-0" />
                 <span>Gợi ý</span>
               </button>
 
@@ -595,9 +568,9 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                 type="button"
                 onClick={onPassTurn}
                 disabled={!canPass}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-stone-800 text-stone-200 hover:bg-stone-700 border border-stone-600/70 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[40px]"
+                className="inline-flex items-center justify-center gap-1 px-2 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#3d172c] text-pink-100 hover:bg-[#521e3b] border border-pink-400/25 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[44px]"
               >
-                <SkipForward className="w-3.5 h-3.5" />
+                <SkipForward className="w-3.5 h-3.5 shrink-0" />
                 <span>Bỏ lượt</span>
               </button>
 
@@ -605,9 +578,9 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                 type="button"
                 onClick={handlePlay}
                 disabled={!validationState.valid}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-amber-400 text-stone-950 hover:bg-amber-300 disabled:bg-stone-700 disabled:text-stone-400 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[40px]"
+                className="col-span-4 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-pink-500 text-white hover:bg-pink-400 disabled:bg-[#3d1b2f] disabled:text-pink-200/45 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[46px] sm:min-h-[44px]"
               >
-                <span>
+                <span className="truncate max-w-[240px]">
                   {validationState.valid
                     ? validationState.reason
                     : selectedCards.length > 0
@@ -618,10 +591,10 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
             </div>
           </div>
 
-          {/* Player Card Hand */}
-          <div className="w-full flex justify-center pt-5 pb-1 overflow-x-auto">
+          {/* Mobile-Friendly 2-Row Wrap Hand (< sm) / Single Sweeping Fan (sm+) */}
+          <div className="w-full flex justify-center pt-2 pb-1">
             {displayedHand.length > 0 ? (
-              <div className="flex items-end justify-center -space-x-5 sm:-space-x-6 md:-space-x-5 px-4">
+              <div className="flex flex-wrap sm:flex-nowrap items-end justify-center gap-y-1.5 -space-x-2.5 sm:-space-x-6 md:-space-x-5 px-2 max-w-full">
                 {displayedHand.map((card) => (
                   <PlayingCard
                     key={card.id}
@@ -635,7 +608,7 @@ export const MultiplayerTable: React.FC<MultiplayerTableProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="h-[104px] flex items-center text-sm text-emerald-200/80">
+              <div className="h-[88px] flex items-center text-sm text-pink-200/80 text-center px-4">
                 Bạn đã đánh hết bài — Đang chờ các người chơi còn lại kết thúc ván.
               </div>
             )}
